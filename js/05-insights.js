@@ -17,11 +17,12 @@ function renderSlots(posts) {
   const median = computeMedian(posts.map(p => p.media_reach || 0));
   const slotData = {}; // key "day-bucket" -> { reaches: [] }
   posts.forEach(p => {
-    const d = new Date(p.timestamp);
-    const dit = new Date(d.getTime() + 2*60*60*1000);
-    const dayJs = dit.getUTCDay();           // 0=Dom..6=Sab
-    const day = (dayJs + 6) % 7;             // 0=Lun..6=Dom
-    const h = dit.getUTCHours();
+    // Ora italiana vera (CET/CEST): prima era UTC+2 fisso, sbagliato da ottobre a marzo.
+    const itp = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', weekday: 'short', hour: 'numeric', hourCycle: 'h23' })
+      .formatToParts(new Date(p.timestamp)).forEach(x => { itp[x.type] = x.value; });
+    const day = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(itp.weekday); // 0=Lun..6=Dom
+    const h = parseInt(itp.hour, 10);
     let b;
     if (h >= 6 && h < 10) b = 0;
     else if (h >= 10 && h < 14) b = 1;
@@ -177,11 +178,12 @@ function renderPiList(posts) {
       <span class="post-date-cell">${fmtDate(d)}</span>
       <span class="lab-fmt-badge ${t}">${t==='IMAGE'?'img':t==='CAROUSEL'?'car':'reel'}</span>
       <div class="lab-pi-bar-wrap">
-        <span class="lab-pi-title"><a href="${p.media_permalink}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;">${title}</a>${isCollab?' <span style="color:var(--info);font-family:var(--font-mono);font-size:9.5px;">[collab]</span>':''}</span>
+        <span class="lab-pi-title"><a href="${esc(p.media_permalink)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;">${esc(title)}</a>${isCollab?' <span style="color:var(--info);font-family:var(--font-mono);font-size:9.5px;">[collab]</span>':''}</span>
         <div class="lab-pi-bar"><div class="lab-pi-bar-fill ${cls}" style="width:${barW}%"></div></div>
       </div>
       <span class="lab-pi-val ${cls}">${pi.toFixed(2)}×</span>
-      <span class="post-metric-cell">${numIt(reach)}</span>`;
+      <span class="post-metric-cell" title="Reach">${numIt(reach)}</span>
+      <span class="post-metric-cell" title="Visualizzazioni" style="color:var(--accent);">${numIt(p.media_views||0)}</span>`;
     piList.appendChild(row);
   });
   // ER avg profilo (sempre su tutti i post)
@@ -191,9 +193,9 @@ function renderPiList(posts) {
 }
 
 // ===== CONVERSIONE REACH → FOLLOWER (#3) =====
-// Correlazione onesta a livello di giornata: per ogni giorno con pubblicazioni,
-// confronto la reach totale e i follower netti guadagnati. Non attribuisco
-// follower al singolo post (Instagram non fornisce quel dato).
+// Correlazione a livello di giornata: per ogni giorno con pubblicazioni,
+// confronto la reach totale e i follower netti guadagnati. Il dato per singolo
+// post (immagini e caroselli) sta nella tabella KPI della tab Performance.
 function renderConversion(daily, posts) {
   const kpiBox = document.getElementById('convKpis');
   const listBox = document.getElementById('convList');
@@ -271,6 +273,7 @@ function refreshDataDisplay() {
     renderWeeks(ctx.period, validPosts);
   }
   renderLatest(validPosts);
+  renderPostKpi(validPosts);
   renderTopPostsByFormat(validPosts);
   renderFormatTable(validPosts);
   renderEngagementMix(validPosts);
@@ -319,6 +322,7 @@ function renderFormatTableWow(posts) {
     return {
       n,
       reach: items.reduce((s,p)=>s+(p.media_reach||0),0)/n,
+      views: items.reduce((s,p)=>s+(p.media_views||0),0)/n,
       er: (() => { const vals = items.map(p=>{const r=p.media_reach||0; return r>0?(p.media_engagement||0)/r*100:null;}).filter(v=>v!==null); return vals.length ? vals.reduce((s,v)=>s+v,0)/vals.length : 0; })(),
       save: items.reduce((s,p)=>s+(p.media_saved||0),0)/n,
       share: items.reduce((s,p)=>s+(p.media_shares||0),0)/n,
@@ -356,6 +360,7 @@ function renderFormatTableWow(posts) {
         <td><span class="lab-fmt-badge ${t}">${t.toLowerCase()}</span></td>
         <td class="num">${sC.n}${sP ? ' <span class="wow-delta">vs '+sP.n+'</span>' : ''}</td>
         <td class="num">${numIt(sC.reach)}${sP ? deltaWow(sC.reach, sP.reach) : ''}</td>
+        <td class="num">${numIt(sC.views)}${sP ? deltaWow(sC.views, sP.views) : ''}</td>
         <td class="num">${pct1(sC.er)}${sP ? deltaWow(sC.er, sP.er) : ''}</td>
         <td class="num">${sC.save.toFixed(1)}${sP ? deltaWow(sC.save, sP.save) : ''}</td>
         <td class="num">${sC.share.toFixed(1)}${sP ? deltaWow(sC.share, sP.share) : ''}</td>
@@ -364,14 +369,14 @@ function renderFormatTableWow(posts) {
       // Categoria che esisteva prima ma non questa settimana
       tr.innerHTML = `
         <td><span class="lab-fmt-badge ${t}">${t.toLowerCase()}</span></td>
-        <td class="num weak" colspan="6">0 post questa settimana (prec: ${sP.n})</td>`;
+        <td class="num weak" colspan="7">0 post questa settimana (prec: ${sP.n})</td>`;
     }
     tbody.appendChild(tr);
   });
 
   if (WOW_MODE === 'wow' && tbody.children.length === 0) {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td colspan="7" class="num weak" style="text-align:center;padding:20px;">Nessun post nelle ultime 2 settimane</td>`;
+    tr.innerHTML = `<td colspan="8" class="num weak" style="text-align:center;padding:20px;">Nessun post nelle ultime 2 settimane</td>`;
     tbody.appendChild(tr);
   }
 }
@@ -380,18 +385,20 @@ function setupWowToggle(posts) {
   const allBtn = document.getElementById('wowAll');
   const wowBtn = document.getElementById('wowDelta');
   if (!allBtn || !wowBtn) return;
-  allBtn.addEventListener('click', () => {
+  // onclick (non addEventListener): init() richiama questa funzione a ogni
+  // aggiornamento e i click si moltiplicavano, con `posts` vecchi nelle closure.
+  allBtn.onclick = () => {
     WOW_MODE = 'all';
     allBtn.classList.add('active');
     wowBtn.classList.remove('active');
     renderFormatTable(posts); // funzione esistente
-  });
-  wowBtn.addEventListener('click', () => {
+  };
+  wowBtn.onclick = () => {
     WOW_MODE = 'wow';
     wowBtn.classList.add('active');
     allBtn.classList.remove('active');
     renderFormatTableWow(posts);
-  });
+  };
 }
 
 // ============================================================================
@@ -491,7 +498,7 @@ function renderDailyActions(daily, posts, profile) {
       actions.push({
         cls: 'tip', emoji: '🔁',
         headline: `Post del ${dStr} sta performando (${pi.toFixed(2)}×)`,
-        body: `Reach ${numIt(recentTop.media_reach)}: sopra mediana. <strong>Condividilo nelle storie</strong> oggi per spingere il bridge al follow. <a href="${recentTop.media_permalink}" target="_blank" rel="noopener" style="color:var(--accent);">Apri post</a>`
+        body: `Reach ${numIt(recentTop.media_reach)}: sopra mediana. <strong>Condividilo nelle storie</strong> oggi per spingere il bridge al follow. <a href="${esc(recentTop.media_permalink)}" target="_blank" rel="noopener" style="color:var(--accent);">Apri post</a>`
       });
     }
   }
@@ -568,16 +575,36 @@ function renderFreshness(daily) {
 // ============================================================================
 // TAB NAVIGATOR
 // ============================================================================
+// Accessibilità: etichetta ogni tab (l'icona da sola non ha testo per lo
+// screen reader, e su mobile la label visibile è display:none) e tiene
+// aggiornato aria-selected. Chiamata una volta al caricamento.
+function setupTabA11y() {
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    const name = b.querySelector('.tab-label')?.textContent?.trim() || b.dataset.tab;
+    if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', name);
+    b.setAttribute('aria-selected', b.classList.contains('active') ? 'true' : 'false');
+    b.setAttribute('tabindex', b.classList.contains('active') ? '0' : '-1');
+  });
+}
+
 function tabSwitch(btn) {
   const tabId = btn.dataset.tab;
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.remove('active');
+    b.setAttribute('aria-selected', 'false');
+    b.setAttribute('tabindex', '-1');
+  });
   document.querySelectorAll('section[data-tab]').forEach(s => s.classList.remove('tab-active'));
   btn.classList.add('active');
+  btn.setAttribute('aria-selected', 'true');
+  btn.setAttribute('tabindex', '0');
   document.querySelectorAll(`section[data-tab="${tabId}"]`).forEach(s => s.classList.add('tab-active'));
+  if (typeof updateFreshnessLabels === 'function') updateFreshnessLabels();
   if (tabId === 'performance' && CACHED && CACHED.period) {
     renderReachChart(CACHED.period);
   }
   if (tabId === 'calendario') {
+    if (typeof loadGoogleApis === 'function') loadGoogleApis(); // carica subito gli script Google se non già fatto
     calRender();
     ytRender();
     let savedSecret = '';
@@ -587,6 +614,7 @@ function tabSwitch(btn) {
     }
   }
   if (tabId === 'acquisizioni') { renderSubscribersChart(); }
-  if (tabId === 'aste') { loadAsteTabs(); }
+  if (tabId === 'aste') { loadAsteSummary(); }
+  if (tabId === 'profit') { if (typeof loadProfitData === 'function') loadProfitData(); }
 }
 

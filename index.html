@@ -4,18 +4,27 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Dashboard · Progetto Esperti Profeta</title>
-<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANS4hEUgAAACAAAAAgCAYAAABzenr0AAAABGdBTUEAALGPC/xhBQAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAARGVYSWZNTQAqAAAACAABh2kABAAAAAEAAAAaAAAAAAADoAEAAwAAAAEAAQAAoAIABAAAAAEAAAAgoAMABAAAAAEAAAAgAAAAAKyGYvMAAAHNaVRYdFhNTDpjb20uYWRvYmUueG1wAAAAAAA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIiB4OnhtcHRrPSJYTVAgQ29yZSA2LjAuMCI+CiAgIDxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+CiAgICAgIDxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PSIiCiAgICAgICAgICAgIHhtbG5zOmV4aWY9Imh0dHA6Ly9ucy5hZG9iZS5jb20vZXhpZi8xLjAvIj4KICAgICAgICAgPGV4aWY6Q29sb3JTcGFjZT4xPC9leGlmOkNvbG9yU3BhY2U+CiAgICAgICAgIDxleGlmOlBpeGVsWERpbWVuc2lvbj4yMDAwPC9leGlmOkNpeGVsWERpbWVuc2lvbj4KICAgICAgICAgPGV4aWY6UGl4ZWxZRGltZW5zaW9uPjIwMDA8L2V4aWY6UGl4ZWxZRGltZW5zaW9uPgogICAgICA8L3JkZjpEZXNjcmlwdGlvbj4KICAgPC9yZGY6UkRGPgo8L3g6eG1wbWV0YT4KPWeK9QAAAh1JREFUWAntlb9LHFEQx12NiKaJQQxES5sUKgRC4JConYWKIHYWkYOgpLASTBcCiXD6H8RCSxGDjRbRQolpRAtBm+CBQhQERYNoY5LL53u8gc3h4r5D0GIHPszcvHnf2X0/bktKEktWIFmBO16BwLd/LpdrYE4PtMBTN/8AvwbzQRBkXe52HY0fwhicQZSdMvARqm61O4I1sAxx7SuFj+M8xI1bgNADhL5AV0hQyzwDWyCNZugDbY/ZPEEfW/LbEkV5HiBd8NqT172dcvC5oDZdVFObhFglbIdE54hLNY5vhBEYhZcuV0qsGrMdgkrT8/ZMTsFfp3aBf+Ya9RKfu7zG30OZG2sgVq3ZK+/GNgGFQVPB65rpzR/BkcvP4htD9VqVWfjjxvfxKRv39kx+54TkdOj0AM9hHTpNkPgJZMBWRX5ceaspyiMwDGbfCALQuaiQIL4c3sAemOkMNFlD4nKLvT2TO5zqJf4T5A+ghIi7YBPMNgi6rQmx/jsmoM1y3p7JWtopeBGezG+d9iFYhSV4C/nTji+DAciCtqI2PLfoGKFq+ACvo0QYa4UVMMtE1XrlUeuBXaeqazcNbVAH9dAOyl2B2Q+CGq9GUcUIqdmxKYf8L2JRaIck/tu2KO3YeQR1x78Xdrrm95pqYwv7FCJcAf2wCAeg2yF+wgJoLH9F4+re+DWMEqJRNWP2yT3hq3cWVZvkkxVIVuBer8A/DgLt886/IkUAAAAASUVORK5CYII=">
+<link rel="icon" type="image/png" href="favicon.png?v=1">
+<link rel="shortcut icon" href="favicon.ico?v=1">
+<link rel="apple-touch-icon" href="icons/icon-192.png?v=1">
+<link rel="manifest" href="manifest.json?v=2">
+<meta name="theme-color" content="#0a0c12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PEP Dashboard">
+<link rel="preconnect" href="https://dashboard-esperti-backend.vercel.app" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Symbols+Rounded" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="https://apis.google.com/js/api.js" async defer></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
+<!-- Gli script Google (GIS + GAPI) NON sono più qui: pesano e servono solo per
+     Google Calendar. Li carica loadGoogleApis() in 08-main.js quando si apre la
+     tab Calendario, o dopo che la dashboard ha finito di renderizzare (idle). -->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-  <link rel="stylesheet" href="index.css?v=20260819_reels3">
+  <link rel="stylesheet" href="index.css?v=20261208_storie">
 </head>
 <body>
 
@@ -29,37 +38,38 @@
       </div>
     </div>
     <div class="nav-cluster">
-      <span class="nav-status" id="navStatus"><span class="nav-dot"></span><span id="navStatusText">Caricamento…</span></span>
-      
-      <!-- Periodo dei Dati -->
-      <div id="navPeriodContainer" class="nav-period">
-        <span class="material-symbols-rounded" style="font-size:14px; color:var(--ink-mute);">calendar_month</span>
-        <span id="metaPeriod">—</span>
+      <!-- Gruppo stato: quando si sono aggiornati i dati -->
+      <div class="nav-group">
+        <span class="nav-status" id="navStatus"><span class="nav-dot"></span><span id="navStatusText">Caricamento…</span></span>
+
+        <!-- Periodo dei Dati -->
+        <div id="navPeriodContainer" class="nav-period">
+          <span class="material-symbols-rounded" style="font-size:14px; color:var(--ink-mute);">calendar_month</span>
+          <span id="metaPeriod">—</span>
+        </div>
+
+        <!-- Freschezza Dati (Meta) -->
+        <div class="nav-status live" id="freshness" title="Ultimo allineamento dati da Meta">
+          <span class="nav-dot"></span>
+          <span id="freshnessText">Verifica freschezza...</span>
+        </div>
       </div>
 
-      <!-- Freschezza Dati (Meta) -->
-      <div class="nav-status live" id="freshness" title="Ultimo allineamento dati da Meta">
-        <span class="nav-dot"></span>
-        <span id="freshnessText">Verifica freschezza...</span>
+      <span class="nav-divider"></span>
+
+      <!-- Gruppo azioni: aggiornamento dati (Cloudinary si configura da "Configura") -->
+      <div class="nav-group">
+        <button class="nav-btn" id="subRefreshBtnTop" onclick="onSubscribersRefresh()" aria-label="Aggiorna iscritti ed entrate" title="Aggiorna solo iscritti ed entrate (veloce)">
+          <span class="material-symbols-rounded" style="transition: transform 0.5s ease;" id="subRefreshIconTop">sync</span>
+          <span>Iscritti</span>
+        </button>
+        <button class="nav-btn" id="btnForceRefreshAllTop" onclick="forceRefreshAllAnalytics(event)" aria-label="Aggiorna tutti i dati" title="Aggiorna tutti i dati (Instagram, YouTube, demografia)">
+          <span class="material-symbols-rounded" style="transition: transform 0.5s ease;" id="iconForceRefreshAllTop">refresh</span>
+          <span>Dati</span>
+        </button>
       </div>
 
-      <!-- Pulsante Aggiorna Iscritti -->
-      <button class="nav-btn" id="subRefreshBtnTop" onclick="onSubscribersRefresh()">
-        <span class="material-symbols-rounded" style="transition: transform 0.5s ease;" id="subRefreshIconTop">sync</span>
-        <span>Iscritti</span>
-      </button>
-
-      <!-- Badge Stato Cloudinary (Video >45MB) -->
-      <button type="button" class="nav-btn" onclick="calOpenCloudinarySettings()" id="cloudinaryNavBadge" title="Configura Cloudinary per Video >45MB" style="gap:5px;">
-        <span class="material-symbols-rounded" style="font-size:15px; color:var(--accent);" id="cloudinaryNavIcon">cloud_upload</span>
-        <span id="cloudinaryNavText">Cloud: ...</span>
-      </button>
-
-      <!-- Pulsante Aggiorna Tutto -->
-      <button class="nav-btn" id="btnForceRefreshAllTop" onclick="forceRefreshAllAnalytics(event)">
-        <span class="material-symbols-rounded" style="transition: transform 0.5s ease;" id="iconForceRefreshAllTop">refresh</span>
-        <span>Dati</span>
-      </button>
+      <span class="nav-divider"></span>
 
       <button class="nav-btn" id="btnConfig"><span class="material-symbols-rounded">settings</span>Configura</button>
     </div>
@@ -68,44 +78,24 @@
 
 <div class="container">
 
-  <!-- Banner onboarding 2-step -->
-  <div id="onboardingBanner" style="position:relative; display:none; padding:18px 20px;
-    background:linear-gradient(135deg,rgba(255,140,30,0.10),rgba(90,174,240,0.06));
-    border:1px solid rgba(255,140,30,0.35); border-radius:12px; margin-bottom:22px;">
-    <button onclick="dismissOnboardingBanner()" style="position:absolute; right:12px; top:12px; background:transparent; border:none; color:var(--ink-mute); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:4px; border-radius:50%; transition:all 0.15s;" onmouseover="this.style.color='var(--ink)'" onmouseout="this.style.color='var(--ink-mute)'" title="Nascondi permanentemente">
-      <span class="material-symbols-rounded" style="font-size:18px;">close</span>
+  <!-- Banner onboarding — strip compatta: serve solo a connettere Google
+       Calendar (i dati IG/YT arrivano già dal backend). Si nasconde da solo
+       quando Google è connesso (vedi updateOnboarding). -->
+  <div id="onboardingBanner" style="position:relative; display:none; padding:12px 16px;
+    background:linear-gradient(135deg,rgba(255,140,30,0.09),rgba(90,174,240,0.05));
+    border:1px solid rgba(255,140,30,0.28); border-radius:10px; margin-bottom:16px;">
+    <button onclick="dismissOnboardingBanner()" style="position:absolute; right:8px; top:8px; background:transparent; border:none; color:var(--ink-mute); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:4px; border-radius:50%;" title="Nascondi permanentemente" aria-label="Nascondi avviso">
+      <span class="material-symbols-rounded" style="font-size:17px;">close</span>
     </button>
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
-      <span class="material-symbols-rounded" style="color:var(--accent);font-size:24px;">rocket_launch</span>
-      <strong style="font-size:15px;color:var(--ink);">Benvenuto · Configura la dashboard in 2 step</strong>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
-      <div id="step1Card" style="background:var(--bg-elev-2);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span style="background:var(--accent);color:var(--bg);width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:13px;font-weight:700;">1</span>
-          <strong style="font-size:13.5px;color:var(--ink);">Accedi a Google</strong>
-          <span id="step1Status" style="margin-left:auto;font-size:11px;font-family:var(--font-mono);color:var(--ink-mute);"></span>
-        </div>
-        <div style="font-size:12.5px;color:var(--ink-soft);line-height:1.5;">
-          Usa l’account Google del progetto (<code style="background:var(--bg-elev);padding:2px 6px;border-radius:3px;font-size:11.5px;">progettoespertiprofeta@gmail.com</code>) per sincronizzare il calendario con il team.
-        </div>
-        <button id="onboardingLoginBtn" onclick="gcalLogin()" style="background:var(--accent);border:none;color:var(--bg);padding:9px 14px;border-radius:6px;cursor:pointer;font-family:var(--font-mono);font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation;min-height:38px;">
-          <span class="material-symbols-rounded" style="font-size:16px;">login</span>Accedi a Google
-        </button>
-      </div>
-      <div id="step2Card" style="background:var(--bg-elev-2);border:1px solid var(--line);border-left:3px solid var(--info);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;opacity:0.6;">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span style="background:var(--info);color:var(--bg);width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:13px;font-weight:700;">2</span>
-          <strong style="font-size:13.5px;color:var(--ink);">Dati Instagram &amp; YouTube</strong>
-          <span id="step2Status" style="margin-left:auto;font-size:11px;font-family:var(--font-mono);color:var(--ink-mute);"></span>
-        </div>
-        <div style="font-size:12.5px;color:var(--ink-soft);line-height:1.5;">
-          I dati di Instagram e YouTube arrivano automaticamente dal backend. Nessuna configurazione necessaria.
-        </div>
-        <button id="onboardingKeyBtn" disabled style="background:var(--pos);border:none;color:var(--bg);padding:9px 14px;border-radius:6px;cursor:default;font-family:var(--font-mono);font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation;min-height:38px;">
-          <span class="material-symbols-rounded" style="font-size:16px;">check_circle</span>Connesso
-        </button>
-      </div>
+    <div id="step1Card" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding-right:26px;">
+      <span class="material-symbols-rounded" style="color:var(--accent);font-size:20px;flex-shrink:0;">calendar_month</span>
+      <span style="font-size:12.5px;color:var(--ink-soft);line-height:1.45;flex:1;min-width:160px;">
+        Connetti <strong style="color:var(--ink);">Google Calendar</strong> per sincronizzare il calendario col team.
+        <span id="step1Status" style="font-family:var(--font-mono);font-size:11px;color:var(--ink-mute);"></span>
+      </span>
+      <button id="onboardingLoginBtn" onclick="gcalLogin()" style="background:var(--accent);border:none;color:var(--bg);padding:8px 14px;border-radius:6px;cursor:pointer;font-family:var(--font-mono);font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation;min-height:38px;flex-shrink:0;">
+        <span class="material-symbols-rounded" style="font-size:16px;">login</span>Accedi a Google
+      </button>
     </div>
   </div>
 
@@ -127,10 +117,6 @@
       <span class="material-symbols-rounded">science</span>
       <span class="tab-label">Content Lab</span>
     </button>
-    <button class="tab-btn" data-tab="strategia" onclick="tabSwitch(this)" role="tab">
-      <span class="material-symbols-rounded">map</span>
-      <span class="tab-label">Strategia</span>
-    </button>
     <button class="tab-btn" data-tab="intelligence" onclick="tabSwitch(this)" role="tab">
       <span class="material-symbols-rounded">manage_search</span>
       <span class="tab-label">Competitor</span>
@@ -142,6 +128,10 @@
     <button class="tab-btn" data-tab="aste" onclick="tabSwitch(this)" role="tab">
       <span class="material-symbols-rounded">gavel</span>
       <span class="tab-label">Aste</span>
+    </button>
+    <button class="tab-btn" data-tab="profit" onclick="tabSwitch(this)" role="tab">
+      <span class="material-symbols-rounded">payments</span>
+      <span class="tab-label">Profit</span>
     </button>
   </nav>
 
@@ -224,6 +214,7 @@
       <div class="kpi-label">📈 Reach</div>
       <div class="kpi-value accent" id="k-reach">—</div>
       <div class="kpi-target" id="k-reach-target">🎯 —</div>
+      <div class="kpi-target" id="k-reach-views" style="margin-top:4px;"></div>
       <div class="kpi-deltas">
         <div class="kpi-delta-row current">
           <span class="kpi-delta-label">
@@ -430,6 +421,34 @@
     <div class="latest-list" id="latestList"></div>
   </section>
 
+  <!-- KPI PER SINGOLO POST: follower e visite al profilo -->
+  <section class="section" data-tab="performance">
+    <div class="section-head">
+      <div><div class="section-eyebrow">🎯 Conversione</div><div class="section-title">KPI per singolo post</div></div>
+      <div class="section-meta live">Live · Meta API</div>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><span class="material-symbols-rounded">person_add</span>Follower e visite al profilo</div>
+      <div class="panel-sub">Immagini e caroselli, dal più recente. Per i reel Instagram non fornisce questi due dati.</div>
+      <div class="table-responsive post-kpi-scroll">
+        <table class="lab-fmt-table post-kpi-table">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Formato</th>
+              <th>Contenuto</th>
+              <th class="num">Reach</th>
+              <th class="num" title="Follower ottenuti dal post">Follower</th>
+              <th class="num" title="Visite al profilo partite dal post">Visite profilo</th>
+              <th class="num" title="Follower ottenuti ogni 1.000 persone raggiunte">Foll. / 1.000</th>
+            </tr>
+          </thead>
+          <tbody id="postKpiBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
   <!-- TOP CONTENUTI 3 COL IMG/CAROUSEL/REELS (Modifica #4) -->
   <section class="section" data-tab="performance">
     <div class="section-head">
@@ -453,7 +472,7 @@
 
     <div class="panel-grid equal">
       <div class="panel">
-        <div class="panel-title" style="justify-content: space-between; align-items: center;">
+        <div class="panel-title" style="justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
           <span style="display: flex; align-items: center; gap: 8px;">
             <span class="material-symbols-rounded">category</span>Performance media per formato
           </span>
@@ -470,6 +489,7 @@
                 <th>Formato</th>
                 <th class="num" title="Numero di post nel campione">n=</th>
                 <th class="num" title="Reach media per singolo post">Reach</th>
+                <th class="num" title="Visualizzazioni medie per singolo post">Visual</th>
                 <th class="num" title="Engagement Rate medio">ER</th>
                 <th class="num" title="Save medi per post">Save</th>
                 <th class="num" title="Share medi per post">Share</th>
@@ -513,11 +533,11 @@
 
     <!-- PI LIST con titoli -->
     <div class="panel" style="margin-top:20px;">
-      <div class="panel-title" style="justify-content:space-between;align-items:center;">
+      <div class="panel-title" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <span style="display:flex;align-items:center;gap:8px;">
           <span class="material-symbols-rounded">stacked_bar_chart</span>Performance Index — tutti i post
         </span>
-        <select id="piMonthFilter" style="background:var(--bg-elev-2);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:6px 10px;font-family:var(--font-mono);font-size:12px;cursor:pointer;">
+        <select id="piMonthFilter" style="background:var(--bg-elev-2);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:6px 10px;font-family:var(--font-mono);font-size:12px;cursor:pointer;max-width:100%;">
           <option value="all">Tutti i mesi</option>
         </select>
       </div>
@@ -528,11 +548,11 @@
     <!-- CONVERSIONE REACH → FOLLOWER (#3) -->
     <div class="panel" style="margin-top:20px;">
       <div class="panel-title"><span class="material-symbols-rounded">trending_up</span>Reach → Follower · la reach diventa crescita?</div>
-      <div class="panel-sub">Correlazione per giornata fra reach totale e follower netti guadagnati. Instagram non attribuisce i follower al singolo post, quindi il confronto è a livello di giorno.</div>
+      <div class="panel-sub">Correlazione per giornata fra reach totale e follower netti guadagnati. Per il dato del singolo post usa «KPI per singolo post» nella tab Performance.</div>
       <div class="conv-kpis" id="convKpis"></div>
       <div id="convList" style="margin-top:6px;"></div>
       <div class="section-note" style="margin-top:14px;">
-        ℹ️ <strong>Come leggere</strong> — L'efficienza è <strong>follower netti ogni 1.000 di reach</strong>, calcolata sui giorni in cui hai pubblicato. Confrontala nel tempo: se sale, i tuoi contenuti convertono meglio. Nei giorni con un solo post il dato è attribuibile a quel contenuto; con più post resta una correlazione di giornata, non una certezza per singolo post.
+        ℹ️ <strong>Come leggere</strong> — L'efficienza è <strong>follower netti ogni 1.000 di reach</strong>, calcolata sui giorni in cui hai pubblicato. Confrontala nel tempo: se sale, i tuoi contenuti convertono meglio. È una correlazione di giornata, non il merito del singolo post: i follower per post (immagini e caroselli) sono nella tab Performance.
       </div>
     </div>
     <div class="glossary">
@@ -544,152 +564,6 @@
         <dt>🧪 Slot da testare</dt><dd> = giorni+fasce orarie mai sperimentate. Prioritizzati su base benchmark esterno (mattine feriali, martedì/giovedì pomeriggio).</dd>
         <dt>🔥/❄️ Indicatori formato</dt><dd> = best (verde) e weak (grigio) per la metrica nella tabella per formato.</dd>
       </dl>
-    </div>
-  </section>
-
-  <!-- MAPPA NICCHIA RIDISEGNATA -->
-  <section class="section" data-tab="strategia">
-    <div class="section-head">
-      <div><div class="section-eyebrow">🗺️ Mercato</div><div class="section-title">Mappa nicchia fantacalcio</div></div>
-      <div class="section-meta">11 profili · 5 livelli · giu 2026</div>
-    </div>
-    <div class="panel">
-      <div class="panel-title"><span class="material-symbols-rounded">groups_2</span>Dove ti posizioni nella nicchia</div>
-      <div class="panel-sub">★ il tuo profilo · barre proporzionali ai follower (scala log)</div>
-      <div class="map-tiers">
-
-        <div class="map-tier">
-          <div class="map-tier-head">
-            <span class="map-tier-pill tier-1">L1 · Media istituzionali</span>
-            <span class="map-tier-range">200k+</span>
-          </div>
-          <div class="map-rows">
-            <div class="map-row"><span class="map-name">fantacalcio.it</span><div class="map-bar-wrap"><div class="map-bar tier-1" style="width:100%"></div></div><span class="map-followers">673k</span></div>
-            <div class="map-row"><span class="map-name">sosfantacalcio</span><div class="map-bar-wrap"><div class="map-bar tier-1" style="width:88%"></div></div><span class="map-followers">322k</span></div>
-          </div>
-        </div>
-
-        <div class="map-tier">
-          <div class="map-tier-head">
-            <span class="map-tier-pill tier-2">L2 · Creator / podcast leader</span>
-            <span class="map-tier-range">100k–200k</span>
-          </div>
-          <div class="map-rows">
-            <div class="map-row"><span class="map-name">micheledanese</span><div class="map-bar-wrap"><div class="map-bar tier-2" style="width:78%"></div></div><span class="map-followers">~190k</span></div>
-            <div class="map-row"><span class="map-name">zonafanta (Gazzetta)</span><div class="map-bar-wrap"><div class="map-bar tier-2" style="width:74%"></div></div><span class="map-followers">~175k</span></div>
-            <div class="map-row"><span class="map-name">samumand</span><div class="map-bar-wrap"><div class="map-bar tier-2" style="width:70%"></div></div><span class="map-followers">~150k</span></div>
-          </div>
-        </div>
-
-        <div class="map-tier">
-          <div class="map-tier-head">
-            <span class="map-tier-pill tier-3">L3 · Profili verticali</span>
-            <span class="map-tier-range">50k–100k</span>
-          </div>
-          <div class="map-rows">
-            <div class="map-row"><span class="map-name">mondodelfantacalcio</span><div class="map-bar-wrap"><div class="map-bar tier-3" style="width:60%"></div></div><span class="map-followers">85k</span></div>
-            <div class="map-row"><span class="map-name">fantarete</span><div class="map-bar-wrap"><div class="map-bar tier-3" style="width:52%"></div></div><span class="map-followers">56k</span></div>
-          </div>
-        </div>
-
-        <div class="map-tier">
-          <div class="map-tier-head">
-            <span class="map-tier-pill tier-4">L4 · Specialisti emergenti</span>
-            <span class="map-tier-range">10k–40k</span>
-          </div>
-          <div class="map-rows">
-            <div class="map-row"><span class="map-name">fantamagazine</span><div class="map-bar-wrap"><div class="map-bar tier-4" style="width:48%"></div></div><span class="map-followers">35k</span></div>
-            <div class="map-row"><span class="map-name">seriousornot.fantacalcio</span><div class="map-bar-wrap"><div class="map-bar tier-4" style="width:47%"></div></div><span class="map-followers">33k</span></div>
-            <div class="map-row"><span class="map-name">fantagoal (Vitiello)</span><div class="map-bar-wrap"><div class="map-bar tier-4" style="width:41%"></div></div><span class="map-followers">12k</span></div>
-          </div>
-        </div>
-
-        <div class="map-tier">
-          <div class="map-tier-head">
-            <span class="map-tier-pill tier-5">L5 · Micro-specialisti</span>
-            <span class="map-tier-range">1k–10k</span>
-          </div>
-          <div class="map-rows">
-            <div class="map-row you-row"><span class="map-name">★ esperti_profeta_fantacalcio</span><div class="map-bar-wrap"><div class="map-bar tier-you" id="mapYouBar" style="width:22%"></div></div><span class="map-followers" id="compYou">—</span></div>
-          </div>
-        </div>
-      </div>
-      <div class="section-note">
-        💡 <strong>Come leggere</strong> — Sei nel <strong>L5 (micro-specialisti)</strong>, ~2.2k follower. I competitor diretti del L4 (fantagoal a 12k, seriousornot a 33k) hanno 5–15× i tuoi follower ma pattern editoriali replicabili: vivono di reel quotidiani e formati seriali. <strong>Obiettivo realistico 12 mesi</strong>: superare i 10k e affacciarti al L4. Dati follower verificati a giugno 2026 (fonti pubbliche Instagram).
-      </div>
-    </div>
-  </section>
-
-  <!-- INSIGHTS (Modifica #7: niente SOS Fanta, partnership con pagine piccole) -->
-  <section class="section" data-tab="strategia">
-    <div class="section-head">
-      <div><div class="section-eyebrow">🧭 Diagnosi strategica</div><div class="section-title">Insight in tre pilastri</div></div>
-      <div class="section-meta">Da rivedere ogni 30 giorni</div>
-    </div>
-    <div class="panel-grid three-col">
-      <div>
-        <div class="pillar-col-title">Cosa funziona</div>
-        <div class="insight pos"><div class="insight-head"><span class="material-symbols-rounded">trending_up</span><span class="insight-title">TOP-LIST tecnica</span></div><div class="insight-body">Pattern "classifica + dato tecnico + esegesi numerica" è l'asset replicabile del profilo.</div></div>
-        <div class="insight pos"><div class="insight-head"><span class="material-symbols-rounded">groups</span><span class="insight-title">Audience iper-qualificata</span></div><div class="insight-body" id="insightAudience">95% maschi sui categorizzati · 73% fascia 25-44 · italiani città Serie A. Profilo perfetto del fantallenatore.</div></div>
-      </div>
-      <div>
-        <div class="pillar-col-title">Cosa limita</div>
-        <div class="insight neg"><div class="insight-head"><span class="material-symbols-rounded">timer</span><span class="insight-title">Frequenza discontinua</span></div><div class="insight-body">Senza output costante l'algoritmo non costruisce velocità.</div></div>
-        <div class="insight neg"><div class="insight-head"><span class="material-symbols-rounded">trending_down</span><span class="insight-title">Conversione bassa</span></div><div class="insight-body">Reach→follower sotto target 1,2%. Top post autoconclusivi: manca bridge "perché seguire".</div></div>
-      </div>
-      <div>
-        <div class="pillar-col-title">Opportunità</div>
-        <div class="insight opp"><div class="insight-head"><span class="material-symbols-rounded">stars</span><span class="insight-title">Cast di 20 Esperti</span></div><div class="insight-body">Differenziante unico vs ogni competitor. Dichiarato in bio ma non vissuto nei contenuti.</div></div>
-        <div class="insight opp"><div class="insight-head"><span class="material-symbols-rounded">event</span><span class="insight-title">Picco asta agosto</span></div><div class="insight-body">Momento di massima ricerca dell'anno. Serie 4 settimane = ROI più alto della stagione.</div></div>
-        <div class="insight opp">
-          <div class="insight-head"><span class="material-symbols-rounded">forward_to_inbox</span><span class="insight-title">Partnership con pagine 5-50k</span></div>
-          <div class="insight-body">Realisticamente contattabili. Stessa nicchia, audience simile, ognuna può portare 100-300 follower qualificati. Profili verificati a giugno 2026:</div>
-          <ul class="insight-list">
-            <li>fantarete · 56k · "consigli non scontati", dirette live</li>
-            <li>seriousornot.fantacalcio · 33k · analisi giocatori</li>
-            <li>fantagoal_fantacalcio · 12k · multi-piattaforma (TikTok 42k)</li>
-            <li>fantamagazine · 35k · schede squadra e partita</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-
-    <!-- PIANO DI CRESCITA 90 GIORNI -->
-    <div class="panel" style="margin-top:20px;">
-      <div class="panel-title"><span class="material-symbols-rounded">rocket_launch</span>Piano di crescita · 90 giorni verso il L4</div>
-      <div class="panel-sub">Strategia operativa basata sul posizionamento reale nella nicchia · giugno 2026</div>
-
-      <div class="section-note" style="margin-bottom:18px;">
-        🎯 <strong>La tesi di fondo</strong> — La nicchia fantacalcio è satura di profili che danno gli <em>stessi</em> consigli con lo stesso tono ("ti aiuto a vincere il fanta"). La stampa di settore parla apertamente di "fantaguru" intercambiabili. Il tuo unico vero differenziale è il <strong>cast di esperti, uno per club</strong>: nessun competitor del tuo tier ce l'ha. La strategia non è "fare più post", ma <strong>rendere visibile quel cast</strong> trasformandolo nel formato riconoscibile del profilo.
-      </div>
-
-      <div class="map-tier">
-        <div class="map-tier-head">
-          <span class="map-tier-pill tier-2">Fase 1 · Giorni 1-30 — Ritmo</span>
-        </div>
-        <div class="insight pos"><div class="insight-head"><span class="material-symbols-rounded">calendar_month</span><span class="insight-title">Cadenza fissa = velocità algoritmo</span></div><div class="insight-body">Il limite #1 oggi è la frequenza discontinua. Fissa 4-5 uscite/settimana negli slot prime-time già validati (mar/gio 10-13 e 15-18). Usa la pubblicazione programmata della dashboard per non saltare giorni: è esattamente il problema che risolve.</div></div>
-        <div class="insight pos"><div class="insight-head"><span class="material-symbols-rounded">repeat</span><span class="insight-title">Format seriale "L'esperto del club"</span></div><div class="insight-body">Un appuntamento ricorrente fisso: ogni settimana un esperto del cast analizza la sua squadra in chiave fanta. Stesso template grafico, volto riconoscibile. È il formato che nessun competitor può copiare perché non ha il cast.</div></div>
-      </div>
-
-      <div class="map-tier" style="margin-top:14px;">
-        <div class="map-tier-head">
-          <span class="map-tier-pill tier-3">Fase 2 · Giorni 31-60 — Conversione</span>
-        </div>
-        <div class="insight opp"><div class="insight-head"><span class="material-symbols-rounded">link</span><span class="insight-title">Bridge "perché seguire" su ogni top post</span></div><div class="insight-body">I tuoi post migliori (TOP-LIST) sono autoconclusivi: l'utente li salva e se ne va. Aggiungi in chiusura un gancio esplicito al cast ("ogni squadra ha il suo esperto qui") + condivisione nelle storie nelle 24h. Alza la conversione reach→follower, oggi sotto l'1,2%.</div></div>
-        <div class="insight opp"><div class="insight-head"><span class="material-symbols-rounded">handshake</span><span class="insight-title">3-4 collab con pari-tier</span></div><div class="insight-body">Contatta i profili 12-56k della tua nicchia (fantarete, seriousornot, fantagoal). Scambio di contenuti o dirette congiunte: ognuna può portare 100-300 follower qualificati senza budget. Non puntare ai 300k+ (non rispondono al tuo tier).</div></div>
-      </div>
-
-      <div class="map-tier" style="margin-top:14px;">
-        <div class="map-tier-head">
-          <span class="map-tier-pill tier-1">Fase 3 · Giorni 61-90 — Picco asta</span>
-        </div>
-        <div class="insight pos"><div class="insight-head"><span class="material-symbols-rounded">local_fire_department</span><span class="insight-title">Serie "Guida all'asta" del cast</span></div><div class="insight-body">Agosto è il momento di massima ricerca dell'anno sul fantacalcio. Prepara una serie di 4 settimane in cui ogni esperto dà i suoi consigli d'asta per il proprio club. È il ROI più alto della stagione: massima domanda + il tuo formato differenziante nel momento giusto.</div></div>
-        <div class="insight pos"><div class="insight-head"><span class="material-symbols-rounded">target</span><span class="insight-title">Obiettivo misurabile</span></div><div class="insight-body">Target 90 giorni: +1 punto di conversione reach→follower e raddoppio della cadenza settimanale. Se l'asta di agosto è coperta bene, il salto verso i 10k (L4) diventa raggiungibile entro la stagione.</div></div>
-      </div>
-
-      <div class="section-note" style="margin-top:18px;">
-        ⚙️ <strong>Una metrica alla volta</strong> — Non inseguire i follower in assoluto: monitora la <strong>conversione reach→follower</strong> (nel funnel in alto) e la <strong>cadenza settimanale</strong> (card WK). Sono le due leve che, ai tuoi numeri, muovono davvero la crescita. I follower sono la conseguenza, non l'obiettivo da fissare.
-      </div>
     </div>
   </section>
 
@@ -761,6 +635,7 @@
               <option value="IMAGE">📷 Foto</option>
               <option value="CAROUSEL_ALBUM">⊞ Carosello</option>
               <option value="REELS">▶ Reel</option>
+              <option value="STORY">◔ Storia</option>
             </select>
           </div>
           
@@ -958,7 +833,7 @@
     <div class="panel" id="gcalBar" style="display:flex;align-items:center;gap:14px;padding:14px 18px;flex-wrap:wrap;">
       <span class="material-symbols-rounded" style="color:var(--accent);font-size:22px;">cloud_sync</span>
       <span id="gcalStatus" style="flex:1;font-size:13px;color:var(--ink-soft);">Caricamento Google Calendar…</span>
-      <button id="gcalLoginBtn" onclick="gcalLogin()" style="display:none;background:var(--accent);border:none;color:var(--bg);padding:8px 16px;border-radius:7px;cursor:pointer;font-family:var(--font-mono);font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;touch-action:manipulation;">
+      <button id="gcalLoginBtn" onclick="gcalLogin()" style="display:none;background:var(--accent);border:none;color:var(--bg);padding:8px 16px;border-radius:7px;cursor:pointer;font-family:var(--font-mono);font-size:12px;font-weight:700;align-items:center;gap:6px;touch-action:manipulation;">
         <span class="material-symbols-rounded" style="font-size:16px;">login</span>Accedi a Google
       </button>
       <button id="gcalLogoutBtn" onclick="gcalLogout()" style="display:none;background:var(--bg-elev-2);border:1px solid var(--line);color:var(--ink-soft);padding:7px 14px;border-radius:6px;cursor:pointer;font-family:var(--font-mono);font-size:11.5px;font-weight:600;">
@@ -1006,6 +881,9 @@
           <span class="cal-legend-item">
             <span class="cal-post pub REELS cal-leg-chip"><span class="cp-ico material-symbols-rounded">play_circle</span><span class="cp-lbl">Reel</span></span>
           </span>
+          <span class="cal-legend-item">
+            <span class="cal-post pub STORY cal-leg-chip"><span class="cp-ico material-symbols-rounded">history</span><span class="cp-lbl">Storia</span></span>
+          </span>
         </div>
         <div class="cal-legend-sep"></div>
         <div class="cal-legend-section">
@@ -1038,7 +916,7 @@
 
     <!-- CODA DI PUBBLICAZIONE (#1) -->
     <div class="panel" style="margin-top:18px;">
-      <div class="panel-title" style="justify-content:space-between;align-items:center;">
+      <div class="panel-title" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <span style="display:flex;align-items:center;gap:8px;">
           <span class="material-symbols-rounded">schedule_send</span>Coda di pubblicazione automatica
         </span>
@@ -1061,7 +939,7 @@
         <div class="section-eyebrow">🔍 Analisi</div>
         <div class="section-title">Competitor Tracker</div>
       </div>
-      <span class="section-live">● LIVE · AI-POWERED</span>
+      <div class="section-meta live">Live · AI-powered</div>
     </div>
   </section>
 
@@ -1070,7 +948,7 @@
       <!-- Configurazione Competitor Tracker YouTube -->
       <div class="intel-config" id="ytCompConfig">
         <div class="intel-field">
-          <label>API Key YouTube Data v3 <span style="color:var(--ink-mute);font-weight:400;">(pre-impostata)</span></label>
+          <label>API Key YouTube Data v3 <span style="color:var(--ink-mute);font-weight:400;">(solo su questo dispositivo)</span></label>
           <input type="password" id="ytApiKey" placeholder="AIza…" oninput="intelSaveField('ytApiKey')">
         </div>
 
@@ -1240,12 +1118,12 @@
       <!-- Economics & Andamento -->
       <div class="panel" style="display:flex; flex-direction:column; gap:16px;">
         <div>
-          <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
+          <div class="panel-title" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
             <span style="display:flex; align-items:center; gap:8px;">
               <span class="material-symbols-rounded" style="color:var(--accent);">insights</span>
               Economics & Andamento
             </span>
-            <select id="subPeriodType" onchange="onSubscribersPeriodChange()" style="padding:6px 10px; background:var(--bg-elev-2); border:1px solid var(--line-strong); border-radius:5px; color:var(--ink-soft); font-size:12px; font-family:var(--font-body); cursor:pointer;">
+            <select id="subPeriodType" onchange="onSubscribersPeriodChange()" style="padding:6px 10px; background:var(--bg-elev-2); border:1px solid var(--line-strong); border-radius:5px; color:var(--ink-soft); font-size:12px; font-family:var(--font-body); cursor:pointer; max-width:100%;">
               <option value="daily">Distribuzione Giornaliera</option>
               <option value="weekly">Distribuzione Settimanale</option>
               <option value="monthly">Distribuzione Mensile</option>
@@ -1279,9 +1157,21 @@
       <!-- Anagrafica & Ricerca -->
       <div class="panel" style="display:flex; flex-direction:column; gap:16px;">
         <div>
-          <div class="panel-title">
-            <span class="material-symbols-rounded" style="color:var(--info);">search</span>
-            Anagrafica Iscritti
+          <div class="panel-title" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+            <span style="display:flex; align-items:center; gap:8px;">
+              <span class="material-symbols-rounded" style="color:var(--info);">search</span>
+              Anagrafica Iscritti
+            </span>
+            <span style="display:flex; align-items:center; gap:8px;">
+              <a href="https://docs.google.com/spreadsheets/d/1ru8Kvxgt9tSi44OO_ZyDpBG-BbPOMutmwc8GVT3c2gE/edit" target="_blank" rel="noopener" style="display:flex; align-items:center; gap:6px; padding:6px 10px; background:var(--bg-elev-2); border:1px solid var(--line-strong); border-radius:5px; color:var(--ink-soft); font-size:11.5px; font-family:var(--font-body); text-decoration:none; font-weight:500;">
+                <span class="material-symbols-rounded" style="font-size:15px;">table_view</span>
+                <span>Apri foglio Google</span>
+              </a>
+              <button id="subRefreshBtn" onclick="onSubscribersRefresh()" style="display:flex; align-items:center; gap:6px; padding:6px 10px; background:var(--bg-elev-2); border:1px solid var(--line-strong); border-radius:5px; color:var(--ink-soft); font-size:11.5px; font-family:var(--font-body); cursor:pointer; transition:all 0.15s; font-weight:500;">
+                <span class="material-symbols-rounded" style="font-size:15px; transition: transform 0.5s ease;" id="subRefreshIcon">sync</span>
+                <span>Aggiorna Dati</span>
+              </button>
+            </span>
           </div>
           <div class="panel-sub">Elenco completo e ricerca degli iscritti al progetto</div>
         </div>
@@ -1297,9 +1187,9 @@
           <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
             <thead>
               <tr style="border-bottom:1px solid var(--line); color:var(--ink-soft); font-family:var(--font-mono); font-size:10px; text-transform:uppercase;">
-                <th style="padding:8px 0; font-weight:600;">Data</th>
-                <th style="padding:8px 0; font-weight:600;">Nome & Cognome</th>
-                <th style="padding:8px 0; font-weight:600; text-align:center;">Donazione</th>
+                <th style="padding:8px 8px 8px 0; font-weight:600;">Data</th>
+                <th style="padding:8px 8px 8px 0; font-weight:600;">Nome & Cognome</th>
+                <th style="padding:8px 8px 8px 0; font-weight:600; text-align:center;">Donazione</th>
                 <th style="padding:8px 0; font-weight:600; text-align:right;">Telegram</th>
               </tr>
             </thead>
@@ -1328,34 +1218,44 @@
         <div class="section-eyebrow">🔨 Aste</div>
         <div class="section-title">Quote raccolte</div>
       </div>
-      <div class="section-meta live">Live · Google Sheet</div>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <a href="https://docs.google.com/spreadsheets/d/1rgsCit0pqYN-uOhv3aEvsRYVw0ame6-St-GeiIz3_o4/edit" target="_blank" rel="noopener" class="cal-btn" style="text-decoration:none;">
+          <span class="material-symbols-rounded" style="font-size:16px;">table_view</span> Apri foglio Google
+        </a>
+        <div class="section-meta live">Live · Google Sheet</div>
+      </div>
     </div>
 
     <div id="asteProgress" class="aste-progress" style="display:none;"><div id="asteProgressFill" class="aste-progress-fill"></div></div>
 
-    <div class="panel" style="margin-bottom:20px;">
-      <div class="panel-title"><span class="material-symbols-rounded" style="color:var(--accent);">table_rows</span> Riepilogo tutte le aste</div>
-      <div class="panel-sub">Clicca una riga per vedere il dettaglio completo qui sotto</div>
+    <div class="panel">
+      <div class="panel-title" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <span style="display:flex; align-items:center; gap:8px;">
+          <span class="material-symbols-rounded" style="color:var(--accent);">table_rows</span> Riepilogo tutte le aste
+        </span>
+        <label style="display:flex; align-items:center; gap:8px; font-family:var(--font-mono); font-size:11.5px; color:var(--ink-soft); cursor:pointer;">
+          <input type="checkbox" id="asteFilterMancanti" onchange="onAsteFilterMancantiChange()" style="width:15px; height:15px; cursor:pointer; accent-color:var(--accent);">
+          Solo aste con mancanti
+        </label>
+      </div>
+      <div class="panel-sub">Ogni riga arriva direttamente dal foglio delle iscrizioni</div>
       <div id="asteSummary" style="overflow-x:auto; margin-top:8px;">
         <div style="font-family:var(--font-mono); font-size:12px; color:var(--ink-mute); padding:16px 0; text-align:center;">Caricamento…</div>
       </div>
     </div>
+  </section>
 
-    <div class="panel">
-      <div class="panel-title" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-        <span style="display:flex; align-items:center; gap:8px;">
-          <span class="material-symbols-rounded" style="color:var(--accent);">event</span>
-          Dettaglio asta
-        </span>
-        <select id="asteSelect" onchange="onAsteSelectChange()" style="padding:8px 12px; background:var(--bg-elev-2); border:1px solid var(--line-strong); border-radius:6px; color:var(--ink); font-size:13px; font-family:var(--font-body); cursor:pointer; min-width:160px;">
-          <option value="">Caricamento…</option>
-        </select>
+  <section class="section" data-tab="profit">
+    <div class="section-head">
+      <div>
+        <div class="section-eyebrow">💰 Profit</div>
+        <div class="section-title">Conto economico stagione</div>
       </div>
-      <div class="panel-sub">Un'asta per ogni data — i dati arrivano direttamente dal foglio delle iscrizioni</div>
+      <div class="section-meta live">Live · Google Sheet</div>
     </div>
 
-    <div id="asteContent">
-      <div style="font-family:var(--font-mono); font-size:12px; color:var(--ink-mute); padding:24px 0; text-align:center;">Seleziona un'asta per vedere il recap.</div>
+    <div id="profitContent">
+      <div style="font-family:var(--font-mono); font-size:12px; color:var(--ink-mute); padding:24px 0; text-align:center;">Caricamento…</div>
     </div>
   </section>
 
@@ -1376,7 +1276,7 @@
       <div class="footer-brand-logo"><div role="img" aria-label="logo" style="width:100%;height:100%;background:var(--logo-url) center/contain no-repeat;"></div></div>
       <span>Progetto Esperti Profeta · Editorial Authority</span>
     </div>
-    <span style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;"><span>Last sync · <span id="footTime">—</span></span><button id="btnShare" class="nav-btn" style="font-size:10.5px;padding:5px 10px;"><span class="material-symbols-rounded" style="font-size:14px;">share</span>Come condividere</button></span>
+    <span style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;"><span>Last sync · <span id="footTime">—</span></span><a href="https://progetto-esperti-profeta.vercel.app" target="_blank" rel="noopener" class="nav-btn" style="font-size:10.5px;padding:5px 10px;text-decoration:none;"><span class="material-symbols-rounded" style="font-size:14px;">open_in_new</span>Vai al sito</a><button id="btnShare" class="nav-btn" style="font-size:10.5px;padding:5px 10px;"><span class="material-symbols-rounded" style="font-size:14px;">share</span>Come condividere</button></span>
   </footer>
 
 </div>
@@ -1388,7 +1288,7 @@
     <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:18px;">
       <div style="padding:12px 14px;background:var(--bg-elev-2);border-left:2px solid var(--pos);border-radius:0 6px 6px 0;">
         <div style="font-size:12px;font-weight:600;color:var(--ink);margin-bottom:4px;">1 · Condividi il link diretto</div>
-        <div style="font-size:11.5px;color:var(--ink-soft);line-height:1.5;">Basta inviare l'URL pubblico: <code style="font-size:10.5px;background:var(--bg);padding:1px 4px;border-radius:3px;">faidu93.github.io/dashboard_progettiesperti</code>. Chiunque apra il link vede gli stessi dati aggiornati — non serve nessuna configurazione, i dati arrivano dal backend.</div>
+        <div style="font-size:11.5px;color:var(--ink-soft);line-height:1.5;">Basta inviare l'URL pubblico: <code style="font-size:10.5px;background:var(--bg);padding:1px 4px;border-radius:3px;">faidu93.github.io/esperti-dashboard</code>. Chiunque apra il link vede gli stessi dati aggiornati — non serve nessuna configurazione, i dati arrivano dal backend.</div>
       </div>
       <div style="padding:12px 14px;background:var(--bg-elev-2);border-left:2px solid var(--info);border-radius:0 6px 6px 0;">
         <div style="font-size:12px;font-weight:600;color:var(--ink);margin-bottom:4px;">2 · Sincronizza il calendario col team</div>
@@ -1414,12 +1314,21 @@
         <span id="stIg">Instagram · verifica…</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-soft);">
+        <span class="material-symbols-rounded" style="font-size:16px;" id="stTokenIcon">vpn_key</span>
+        <span id="stToken">Token Instagram · verifica…</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-soft);">
         <span class="material-symbols-rounded" style="font-size:16px;color:var(--pos);">check_circle</span>
         <span id="stYt">YouTube · verifica…</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-soft);">
         <span class="material-symbols-rounded" style="font-size:16px;color:var(--pos);">check_circle</span>
         <span id="stDemo">Demografia · verifica…</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-soft);">
+        <span class="material-symbols-rounded" style="font-size:16px;" id="stCloudIcon">cloud_upload</span>
+        <span id="stCloud" style="flex:1;">Cloudinary (video &gt;45MB) · verifica…</span>
+        <button type="button" onclick="calOpenCloudinarySettings()" style="background:none;border:1px solid var(--line-strong);color:var(--ink-soft);border-radius:6px;padding:3px 9px;font-size:11px;font-family:var(--font-mono);cursor:pointer;">Configura</button>
       </div>
     </div>
     <label for="apiKey" style="font-size:11px;color:var(--ink-mute);">URL backend (avanzato — di norma non si tocca)</label>
@@ -1440,184 +1349,40 @@
   </div>
 </div>
 
-  <script src="js/01-api.js?v=20260802_1652" defer></script>
-  <script src="js/02-instagram-publish.js?v=20260819_reels" defer></script>
-  <script src="js/03-kpi.js?v=20260802_1652" defer></script>
-  <script src="js/04-subscribers.js?v=20260820_1" defer></script>
-  <script src="js/05-insights.js?v=20260802_1652" defer></script>
-  <script src="js/06-calendar.js?v=20260819_reels" defer></script>
-  <script src="js/07-analytics.js?v=20260820_2" defer></script>
-  <script src="js/08-main.js?v=20260802_1652" defer></script>
-  <script src="js/09-aste.js?v=20260827_1" defer></script>
-  <!-- OVERLAY: Generatore Slide Carosello Stile Bynor -->
-  <div class="slide-gen-overlay" id="slideGeneratorOverlay" style="display:none;">
-    <div class="slide-gen-container">
-      
-      <!-- Testata Generatore -->
-      <div class="slide-gen-header">
-        <div class="sg-title-group">
-          <span class="material-symbols-rounded text-accent" style="font-size:22px; color:var(--accent);">layers</span>
-          <div>
-            <h2 class="sg-main-title" style="font-family:var(--font-display); font-size:17px; font-weight:800; color:var(--ink); margin:0;">Generatore Slide AI</h2>
-            <p class="sg-sub-title" style="font-size:11px; color:var(--ink-mute); margin:2px 0 0 0;">Crea visual e caroselli per Progetto Esperti</p>
-          </div>
-        </div>
-        <div style="display:flex; gap:10px; align-items:center;">
-          <button class="cal-btn" onclick="addNewSlide()" style="background:var(--bg-elev-2); border-color:var(--line); color:var(--ink); font-size:11px; font-weight:600; padding:6px 12px; height:auto; display:inline-flex; align-items:center; gap:6px;">
-            <span class="material-symbols-rounded" style="font-size:15px;">add</span>Nuova Slide
-          </button>
-          <button class="cal-btn" onclick="generateSlidesFromScriptText()" style="background:rgba(255,107,0,0.1); border-color:var(--accent); color:var(--accent); font-size:11px; font-weight:600; padding:6px 12px; height:auto; display:inline-flex; align-items:center; gap:6px;">
-            <span class="material-symbols-rounded" style="font-size:15px;">auto_awesome</span>Genera da Script
-          </button>
-          <button class="cal-btn" onclick="closeSlideGenerator()" style="border-radius:50%; width:32px; height:32px; padding:0; display:grid; place-items:center; background:var(--bg-elev-2); border-color:var(--line); color:var(--ink-soft);">
-            <span class="material-symbols-rounded" style="font-size:18px;">close</span>
-          </button>
-        </div>
-      </div>
-      
-      <!-- Layout a Griglia -->
-      <div class="slide-gen-layout">
-        
-        <!-- SIDEBAR SINISTRA: Lista Slide & Editor Form -->
-        <div class="slide-gen-sidebar">
-          
-          <!-- Lista delle slide (miniature/card) -->
-          <div class="sg-sidebar-section">
-            <div class="sg-section-title" style="font-family:var(--font-mono); font-size:10px; color:var(--ink-mute); font-weight:700; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:8px;">Le tue slide</div>
-            <div class="sg-slide-list" id="sgSlideList" style="display:flex; gap:8px; overflow-x:auto; padding-bottom:8px;">
-              <!-- Renderizzato dinamicamente in JS -->
-            </div>
-          </div>
-          
-          <!-- Editor Form per la slide selezionata -->
-          <div class="sg-sidebar-section" style="flex:1; border-top:1px solid var(--line); padding-top:14px; display:flex; flex-direction:column; gap:12px; overflow-y:auto; -webkit-overflow-scrolling:touch;">
-            <div class="sg-section-title" id="sgSelectedSlideTitle" style="font-family:var(--font-mono); font-size:11px; color:var(--accent); font-weight:700; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:4px;">Modifica Slide 1</div>
-            
-            <div class="cal-field">
-              <label>Layout / Template</label>
-              <div class="cal-btn-group" style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-                <button type="button" class="cal-btn-option active" id="sgBtnLayoutCover" onclick="setSlideLayout('cover')">Cover (Copertina)</button>
-                <button type="button" class="cal-btn-option" id="sgBtnLayoutPoints" onclick="setSlideLayout('points')">Punti Elenco</button>
-                <button type="button" class="cal-btn-option" id="sgBtnLayoutCompare" onclick="setSlideLayout('compare')">Confronto Box</button>
-                <button type="button" class="cal-btn-option" id="sgBtnLayoutCta" onclick="setSlideLayout('cta')">CTA (Chiusura)</button>
-              </div>
-            </div>
-            
-            <div class="cal-field">
-              <label>Logo da visualizzare</label>
-              <select id="sgSlideLogo" onchange="updateSlideDataFromForm()">
-                <option value="logo.png">Cerchio Esperti (Bianco)</option>
-                <option value="asta-logo.png">Logo "C'è Asta Per Te"</option>
-                <option value="none">Nessun Logo</option>
-              </select>
-            </div>
-            
-            <div class="cal-field">
-              <label>Pattern Sfondo</label>
-              <select id="sgSlidePattern" onchange="updateSlideDataFromForm()">
-                <option value="glow">Bagliori Aurora (Default)</option>
-                <option value="grid">Griglia Geometrica</option>
-                <option value="glow_grid">Griglia + Bagliori</option>
-                <option value="solid">Nero Opaco Solido</option>
-              </select>
-            </div>
-            
-            <div class="cal-field">
-              <label>Cornice / Accento</label>
-              <select id="sgSlideAccent" onchange="updateSlideDataFromForm()">
-                <option value="none">Nessuno (Default)</option>
-                <option value="border">Bordo Arancione Inscatolato</option>
-                <option value="top_line">Linea Superiore Arancione</option>
-              </select>
-            </div>
-            
-            <div class="cal-field">
-              <label>Watermark di Sfondo</label>
-              <select id="sgSlideWatermark" onchange="updateSlideDataFromForm()">
-                <option value="none">Nessuno (Default)</option>
-                <option value="logo">Logo Gigante Sfumato</option>
-              </select>
-            </div>
-            
-            <div class="cal-field">
-              <label>Titolo Slide</label>
-              <input type="text" id="sgSlideTitle" oninput="updateSlideDataFromForm()" placeholder="Es: FAZZINI AL CAGLIARI 👀">
-            </div>
-            
-            <div class="cal-field" id="sgFieldContent">
-              <label>Testo o Punti Elenco (uno per riga)</label>
-              <textarea id="sgSlideContent" rows="4" oninput="updateSlideDataFromForm()" placeholder="Es:
-- 3 Gol e 2 Assist
-- low cost strategico
-- dubbio titolarità"></textarea>
-            </div>
-            
-            <div class="cal-field" id="sgFieldPlayer" style="display:none;">
-              <label>Nome Giocatore (evidenziato sotto il titolo)</label>
-              <input type="text" id="sgSlidePlayer" oninput="updateSlideDataFromForm()" placeholder="Es: Kenneth Taylor">
-            </div>
-            
-            <div class="cal-field">
-              <label>Parole da evidenziare in Arancione (separate da virgola)</label>
-              <input type="text" id="sgSlideHighlights" oninput="updateSlideDataFromForm()" placeholder="Es: low cost, dubbio, asta">
-            </div>
-
-            <!-- ChatGPT / DALL-E 3 Visual Image Tools -->
-            <div class="cal-field" style="margin-top:14px; padding-top:12px; border-top:1px dashed var(--line);">
-              <label style="color:var(--accent); display:flex; align-items:center; gap:6px; font-weight:700;">
-                <span class="material-symbols-rounded" style="font-size:16px;">photo_spark</span>Immagine Sfondo AI (ChatGPT / DALL-E 3)
-              </label>
-              <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
-                <button type="button" class="cal-btn" onclick="copyDallePromptForCurrentSlide()" style="font-size:11px; padding:6px 10px; background:rgba(255,107,0,0.08); border-color:var(--accent); color:var(--accent); font-weight:600;">
-                  <span class="material-symbols-rounded" style="font-size:14px;">content_copy</span>📋 Copia Prompt per ChatGPT
-                </button>
-                <button type="button" class="cal-btn primary" onclick="generateDalleImageForCurrentSlide()" style="font-size:11px; padding:6px 10px; background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:700;">
-                  <span class="material-symbols-rounded" style="font-size:14px;">auto_awesome</span>✨ Genera DALL-E 3
-                </button>
-              </div>
-              <div id="sgDalleStatus" style="font-family:var(--font-mono); font-size:10.5px; color:var(--ink-mute); margin-top:4px;"></div>
-            </div>
-            
-            <button class="cal-btn" onclick="deleteCurrentSlide()" style="color:var(--neg); border-color:rgba(255,80,80,0.2); background:rgba(255,80,80,0.03); margin-top:12px; font-size:11px; font-weight:600; padding:8px 12px; display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
-              <span class="material-symbols-rounded" style="font-size:14px;">delete</span>Elimina questa Slide
-            </button>
-            
-          </div>
-          
-        </div>
-        
-        <!-- PREVIEW CENTRALE: Visualizzazione Slide in Canvas -->
-        <div class="slide-gen-preview-area">
-          <div class="sg-canvas-wrap">
-            <canvas id="sgCanvas" width="1080" height="1080"></canvas>
-          </div>
-          
-          <!-- Indicatori paginazione -->
-          <div class="sg-pagination" id="sgPaginationDots" style="display:flex; gap:6px; justify-content:center; margin-top:12px;">
-            <!-- Renderizzati in JS -->
-          </div>
-        </div>
-        
-      </div>
-      
-      <!-- Barra Azioni Bottom -->
-      <div class="slide-gen-footer">
-        <div style="font-size:11px; color:var(--ink-mute); font-family:var(--font-mono);">
-          Dimensioni: 1080x1080 px (Instagram Quadrato)
-        </div>
-        <div style="display:flex; gap:10px; align-items:center;">
-          <button class="cal-btn" onclick="downloadSlidesAsJpegs()" style="background:var(--bg-elev-2); border-color:var(--line); color:var(--ink); font-weight:600; font-size:12px; padding:8px 16px; display:inline-flex; align-items:center; gap:6px;">
-            <span class="material-symbols-rounded" style="font-size:16px;">download</span>Scarica JPEGs
-          </button>
-          <button class="cal-btn primary" id="sgSaveToPostBtn" onclick="exportSlidesToPost()" style="font-weight:600; font-size:12px; padding:8px 20px; display:inline-flex; align-items:center; gap:6px;">
-            <span class="material-symbols-rounded" style="font-size:16px;">cloud_upload</span>Carica nel Post
-          </button>
-        </div>
-      </div>
-      
-    </div>
-  </div>
-
+  <script src="js/01-api.js?v=20261106_rev" defer></script>
+  <script src="js/02-instagram-publish.js?v=20261210_sec2" defer></script>
+  <script src="js/03-kpi.js?v=20261106_rev" defer></script>
+  <script src="js/04-subscribers.js?v=20261210_sec" defer></script>
+  <script src="js/05-insights.js?v=20261210_sec" defer></script>
+  <script src="js/06-calendar.js?v=20261208_storie" defer></script>
+  <script src="js/07-analytics.js?v=20261210_sec" defer></script>
+  <script src="js/08-main.js?v=20261204_postkpi" defer></script>
+  <script src="js/09-aste.js?v=20261106_rev" defer></script>
+  <script src="js/10-profit.js?v=20261210_sec2" defer></script>
+  <script>
+    // Registrazione PWA: se il browser non la supporta, l'app funziona lo
+    // stesso come sempre — 'Add to Home Screen' è un bonus, non un requisito.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').then((reg) => {
+          // Quando arriva una versione nuova: avviso non bloccante che ricarica.
+          reg.addEventListener('updatefound', () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', () => {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                if (typeof toast === 'function') {
+                  toast('Nuova versione disponibile · tocca per aggiornare', 'info', 600000, () => location.reload());
+                }
+              }
+            });
+          });
+          // Controlla gli aggiornamenti ogni ora (PWA che resta aperta a lungo).
+          setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+        }).catch((e) => console.warn('SW non registrato:', e.message));
+      });
+    }
+  </script>
 </body>
 <!-- build trigger: 38 -->
 </html>

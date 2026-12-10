@@ -6,7 +6,7 @@
 // ============================================================================
 // MAIN RENDER
 // ============================================================================
-function renderKPIs(daily, profile, posts) {
+function renderKPIs(daily, profile, posts, viewsTotal30d) {
   // Filtra periodo "ripresa attiva": dal 27 aprile in poi (data dichiarata di ripresa pubblicazioni)
   const RESUME_DATE = '2026-04-27';
   let startIdx = 0;
@@ -55,8 +55,10 @@ function renderKPIs(daily, profile, posts) {
   // Somma i daily il cui date cade in [from, to] (estremi inclusi), via sumWindow su indici
   const weekWindow = (mondayDate, posts) => {
     const sunday = new Date(mondayDate); sunday.setDate(sunday.getDate()+6); sunday.setHours(23,59,59,999);
-    const monStr = mondayDate.toISOString().slice(0,10);
-    const sunStr = sunday.toISOString().slice(0,10);
+    // Data LOCALE (toISOString converte in UTC: il lunedì diventava domenica).
+    const ymd = (x) => x.getFullYear() + '-' + String(x.getMonth()+1).padStart(2,'0') + '-' + String(x.getDate()).padStart(2,'0');
+    const monStr = ymd(mondayDate);
+    const sunStr = ymd(sunday);
     // Trovo indici start/end nei daily
     let startI = -1, endI = -1;
     for (let i=0;i<daily.length;i++){
@@ -121,6 +123,11 @@ function renderKPIs(daily, profile, posts) {
     el.className = 'kpi-target ' + cls;
     el.textContent = `🎯 ${label}: ${format(target)}`;
   }
+
+  // Visualizzazioni: l'API le dà solo come totale sul periodo (nessuna serie
+  // giornaliera per questa metrica), quindi qui è un numero fisso non un trend.
+  const viewsEl = document.getElementById('k-reach-views');
+  if (viewsEl) viewsEl.textContent = viewsTotal30d > 0 ? `👁️ ${numIt(viewsTotal30d)} visual (30gg)` : '';
 
   setTarget('k-followers-target', 'wk', last7.foll, targets.follow, v => '+'+v);
   setTarget('k-reach-target', 'wk', last7.reach, targets.reach, numIt);
@@ -307,6 +314,8 @@ function renderWeeks(period, posts) {
 }
 
 function renderReachChart(period) {
+  // Offline Chart.js (CDN) può mancare: senza questo init() si fermava a metà.
+  if (typeof Chart === 'undefined') return;
   const ctx = document.getElementById('chartReach').getContext('2d');
   // Se esiste già un grafico su questo canvas, lo distruggo prima di ricrearlo
   // (altrimenti Chart.js dà "Canvas is already in use" e il grafico non si aggiorna).

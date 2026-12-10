@@ -59,7 +59,7 @@ async function unlockSubscribers() {
   if (btn) { btn.textContent = 'Verifica in corso...'; btn.disabled = true; }
   
   try {
-    const res = await fetch(`${BACKEND_BASE}/api/subscribers`, {
+    const res = await fetchWithRetry(`${BACKEND_BASE}/api/subscribers`, {
       headers: { 'X-Publish-Secret': pw }
     });
     if (res.ok) {
@@ -139,12 +139,12 @@ function resetSubscribersHTML() {
       <!-- Economics & Andamento -->
       <div class="panel" style="display:flex; flex-direction:column; gap:16px;">
         <div>
-          <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
+          <div class="panel-title" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
             <span style="display:flex; align-items:center; gap:8px;">
               <span class="material-symbols-rounded" style="color:var(--accent);">insights</span>
               Economics & Andamento
             </span>
-            <select id="subPeriodType" onchange="onSubscribersPeriodChange()" style="padding:6px 10px; background:var(--bg-elev-2); border:1px solid var(--line-strong); border-radius:5px; color:var(--ink-soft); font-size:12px; font-family:var(--font-body); cursor:pointer;">
+            <select id="subPeriodType" onchange="onSubscribersPeriodChange()" style="padding:6px 10px; background:var(--bg-elev-2); border:1px solid var(--line-strong); border-radius:5px; color:var(--ink-soft); font-size:12px; font-family:var(--font-body); cursor:pointer; max-width:100%;">
               <option value="daily">Distribuzione Giornaliera</option>
               <option value="weekly">Distribuzione Settimanale</option>
               <option value="monthly">Distribuzione Mensile</option>
@@ -178,15 +178,21 @@ function resetSubscribersHTML() {
       <!-- Anagrafica & Ricerca -->
       <div class="panel" style="display:flex; flex-direction:column; gap:16px;">
         <div>
-          <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
+          <div class="panel-title" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
             <span style="display:flex; align-items:center; gap:8px;">
               <span class="material-symbols-rounded" style="color:var(--info);">search</span>
               Anagrafica Iscritti
             </span>
-            <button id="subRefreshBtn" onclick="onSubscribersRefresh()" style="display:flex; align-items:center; gap:6px; padding:6px 10px; background:var(--bg-elev-2); border:1px solid var(--line-strong); border-radius:5px; color:var(--ink-soft); font-size:11.5px; font-family:var(--font-body); cursor:pointer; transition:all 0.15s; font-weight:500;">
-              <span class="material-symbols-rounded" style="font-size:15px; transition: transform 0.5s ease;" id="subRefreshIcon">sync</span>
-              <span>Aggiorna Dati</span>
-            </button>
+            <span style="display:flex; align-items:center; gap:8px;">
+              <a href="https://docs.google.com/spreadsheets/d/1ru8Kvxgt9tSi44OO_ZyDpBG-BbPOMutmwc8GVT3c2gE/edit" target="_blank" rel="noopener" style="display:flex; align-items:center; gap:6px; padding:6px 10px; background:var(--bg-elev-2); border:1px solid var(--line-strong); border-radius:5px; color:var(--ink-soft); font-size:11.5px; font-family:var(--font-body); text-decoration:none; font-weight:500;">
+                <span class="material-symbols-rounded" style="font-size:15px;">table_view</span>
+                <span>Apri foglio Google</span>
+              </a>
+              <button id="subRefreshBtn" onclick="onSubscribersRefresh()" style="display:flex; align-items:center; gap:6px; padding:6px 10px; background:var(--bg-elev-2); border:1px solid var(--line-strong); border-radius:5px; color:var(--ink-soft); font-size:11.5px; font-family:var(--font-body); cursor:pointer; transition:all 0.15s; font-weight:500;">
+                <span class="material-symbols-rounded" style="font-size:15px; transition: transform 0.5s ease;" id="subRefreshIcon">sync</span>
+                <span>Aggiorna Dati</span>
+              </button>
+            </span>
           </div>
           <div class="panel-sub">Elenco completo e ricerca degli iscritti al progetto</div>
         </div>
@@ -202,9 +208,9 @@ function resetSubscribersHTML() {
           <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
             <thead>
               <tr style="border-bottom:1px solid var(--line); color:var(--ink-soft); font-family:var(--font-mono); font-size:10px; text-transform:uppercase;">
-                <th style="padding:8px 0; font-weight:600;">Data</th>
-                <th style="padding:8px 0; font-weight:600;">Nome & Cognome</th>
-                <th style="padding:8px 0; font-weight:600; text-align:center;">Donazione</th>
+                <th style="padding:8px 8px 8px 0; font-weight:600;">Data</th>
+                <th style="padding:8px 8px 8px 0; font-weight:600;">Nome & Cognome</th>
+                <th style="padding:8px 8px 8px 0; font-weight:600; text-align:center;">Donazione</th>
                 <th style="padding:8px 0; font-weight:600; text-align:right;">Telegram</th>
               </tr>
             </thead>
@@ -331,13 +337,19 @@ function renderSubscribersTablePage() {
   
   tbody.innerHTML = pageItems.map(s => {
     const dateStr = s.date ? new Date(s.date).toLocaleDateString('it-IT', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '—';
-    const tgUsername = s.telegram ? `<a href="https://t.me/${s.telegram.replace('@','')}" target="_blank" style="color:var(--info);text-decoration:none;">${s.telegram}</a>` : 'Non inserito';
+    const tgHandle = s.telegram ? String(s.telegram).replace('@','') : '';
+    // t.me è un link solo se l'handle è valido; altrimenti testo semplice (mai HTML dai dati).
+    const tgUsername = tgHandle
+      ? (/^[A-Za-z0-9_]{3,32}$/.test(tgHandle)
+          ? `<a href="https://t.me/${tgHandle}" target="_blank" rel="noopener" style="color:var(--info);text-decoration:none;">${esc(s.telegram)}</a>`
+          : esc(s.telegram))
+      : 'Non inserito';
     const amountVal = s.amount !== undefined ? `${s.amount.toLocaleString('it-IT')} €` : '15 €';
     return `
       <tr style="border-bottom:1px solid var(--line); transition:background 0.15s;">
-        <td style="padding:11px 0;color:var(--ink-soft);font-family:var(--font-mono);font-size:11.5px;">${dateStr}</td>
-        <td style="padding:11px 0;color:var(--ink);font-weight:500;">${s.name}</td>
-        <td style="padding:11px 0;text-align:center;color:var(--ink);font-family:var(--font-mono);">${amountVal}</td>
+        <td style="padding:11px 8px 11px 0;color:var(--ink-soft);font-family:var(--font-mono);font-size:11.5px;">${dateStr}</td>
+        <td style="padding:11px 8px 11px 0;color:var(--ink);font-weight:500;">${esc(s.name)}</td>
+        <td style="padding:11px 8px 11px 0;text-align:center;color:var(--ink);font-family:var(--font-mono);">${amountVal}</td>
         <td style="padding:11px 0;text-align:right;font-family:var(--font-mono);font-size:12px;">${tgUsername}</td>
       </tr>
     `;
@@ -417,7 +429,7 @@ async function onSubscribersRefresh() {
   if (typeof refreshAsteQuietly === 'function') refreshAsteQuietly();
 
   try {
-    const subRes = await fetch(`${BACKEND_BASE}/api/subscribers`, {
+    const subRes = await fetchWithRetry(`${BACKEND_BASE}/api/subscribers`, {
       headers: { 'X-Publish-Secret': savedSecret }
     });
     if (subRes.ok) {
@@ -463,7 +475,7 @@ async function onSubscribersRefresh() {
 // Renderizza il grafico e la tabella Economics per periodo
 function renderSubscribersChart() {
   const canvas = document.getElementById('chartSubscribers');
-  if (!canvas) return;
+  if (!canvas || typeof Chart === 'undefined') return;
   const ctx = canvas.getContext('2d');
   
   if (window.subscribersChartInstance) {
@@ -631,6 +643,39 @@ function renderSubscribersChart() {
   }
 }
 
+// Follower e visite al profilo per post: null/assente = Instagram non li dà
+// (reel o errore), da non confondere con zero.
+function postKpiVal(v) {
+  return v == null ? '—' : esc(numIt(Number(v) || 0));
+}
+
+// Tabella "KPI per singolo post": solo immagini e caroselli, dal più recente.
+function renderPostKpi(posts) {
+  const body = document.getElementById('postKpiBody');
+  if (!body) return;
+  const rows = posts
+    .filter(p => normalizeType(p.media_type) !== 'REELS')
+    .sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp));
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--ink-mute);">Nessun post disponibile</td></tr>';
+    return;
+  }
+  body.innerHTML = rows.map(p => {
+    const t = normalizeType(p.media_type);
+    const reach = p.media_reach || 0;
+    const eff = (p.media_follows != null && reach > 0) ? (p.media_follows / reach * 1000).toFixed(2).replace('.', ',') : '—';
+    return `<tr>
+      <td>${esc(fmtDate(new Date(p.timestamp)))}</td>
+      <td><span class="lab-fmt-badge ${t === 'IMAGE' ? 'IMAGE' : 'CAROUSEL'}">${t === 'IMAGE' ? 'img' : 'car'}</span></td>
+      <td class="post-kpi-title"><a href="${esc(p.media_permalink)}" target="_blank" rel="noopener">${esc(titleFromCaption(p.media_caption, 55))}</a></td>
+      <td class="num">${esc(numIt(reach))}</td>
+      <td class="num">${postKpiVal(p.media_follows)}</td>
+      <td class="num">${postKpiVal(p.media_profile_visits)}</td>
+      <td class="num">${esc(eff)}</td>
+    </tr>`;
+  }).join('');
+}
+
 function renderLatest(posts) {
   const list = document.getElementById('latestList');
   list.innerHTML = '';
@@ -657,21 +702,24 @@ function renderLatest(posts) {
         <span class="latest-pi ${piCls}">${pi.toFixed(2)}× PI</span>
         ${isCollab ? '<span class="latest-collab">↗ collab</span>' : ''}
         <label style="font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);display:flex;align-items:center;gap:4px;cursor:pointer;margin-top:2px;">
-          <input type="checkbox" data-collab="${p.media_id}" ${isCollab?'checked':''} style="cursor:pointer;accent-color:var(--accent);">
+          <input type="checkbox" data-collab="${esc(p.media_id)}" ${isCollab?'checked':''} style="cursor:pointer;accent-color:var(--accent);">
           marca collab
         </label>
       </div>
       <div class="latest-content">
-        <div class="latest-caption">${shortCaption(p.media_caption)}</div>
-        <a class="latest-link" href="${p.media_permalink}" target="_blank" rel="noopener"><svg class="brand-ico ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg> Apri su Instagram</a>
+        <div class="latest-caption">${esc(shortCaption(p.media_caption))}</div>
+        <a class="latest-link" href="${esc(p.media_permalink)}" target="_blank" rel="noopener"><svg class="brand-ico ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg> Apri su Instagram</a>
       </div>
       <div class="latest-stats">
+        <div class="latest-stat"><span class="latest-stat-label">Visual</span><span class="latest-stat-val">${numIt(p.media_views||0)}</span></div>
         <div class="latest-stat"><span class="latest-stat-label">Reach</span><span class="latest-stat-val${pi>=1.5?' accent':''}">${numIt(reach)}</span></div>
         <div class="latest-stat"><span class="latest-stat-label">Eng</span><span class="latest-stat-val">${numIt(eng)}</span></div>
         <div class="latest-stat"><span class="latest-stat-label">ER</span><span class="latest-stat-val">${pct1(er)}</span></div>
         <div class="latest-stat"><span class="latest-stat-label">Like</span><span class="latest-stat-val">${numIt(p.media_like_count||0)}</span></div>
         <div class="latest-stat"><span class="latest-stat-label">Comm</span><span class="latest-stat-val">${numIt(p.media_comments_count||0)}</span></div>
         <div class="latest-stat"><span class="latest-stat-label">Save</span><span class="latest-stat-val">${numIt(p.media_saved||0)}</span></div>
+        <div class="latest-stat" title="Follower ottenuti dal post (non disponibile per i reel)"><span class="latest-stat-label">Follower</span><span class="latest-stat-val">${postKpiVal(p.media_follows)}</span></div>
+        <div class="latest-stat" title="Visite al profilo dal post (non disponibile per i reel)"><span class="latest-stat-label">Visite prof.</span><span class="latest-stat-val">${postKpiVal(p.media_profile_visits)}</span></div>
       </div>`;
     list.appendChild(card);
   });
@@ -702,7 +750,7 @@ function renderTopPostsByFormat(posts) {
     { key: 'REELS', label: 'Top Reel' }
   ];
   types.forEach(({key, label}) => {
-    const items = byType[key].sort((a,b) => (b.media_reach||0) - (a.media_reach||0)).slice(0, 5);
+    const items = byType[key].sort((a,b) => (b.media_views||0) - (a.media_views||0)).slice(0, 5);
     const col = document.createElement('div');
     col.className = 'top-col';
     let html = `
@@ -716,13 +764,15 @@ function renderTopPostsByFormat(posts) {
       items.forEach(p => {
         const d = new Date(p.timestamp);
         const reach = p.media_reach || 0;
+        const views = p.media_views || 0;
         const pi = findPi(reach, median);
         const isCollab = collabSet.has(p.media_id);
         html += `
           <div class="top-item">
             <div class="top-item-head">
-              <div class="top-item-title"><a href="${p.media_permalink}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;">${titleFromCaption(p.media_caption, 60)}</a></div>
-              <div class="top-item-reach">${numIt(reach)}</div>
+              <div class="top-item-title"><a href="${esc(p.media_permalink)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;">${esc(titleFromCaption(p.media_caption, 60))}</a></div>
+              <div class="top-item-reach" title="Visualizzazioni" style="color:var(--accent);">${numIt(views)}<span style="font-size:10px;color:var(--ink-mute);font-weight:400;"> visual</span></div>
+              <div class="top-item-reach" title="Reach">${numIt(reach)}<span style="font-size:10px;color:var(--ink-mute);font-weight:400;"> reach</span></div>
             </div>
             <div class="top-item-foot">
               <span class="top-item-date">${fmtDate(d)}</span>
@@ -754,6 +804,7 @@ function renderFormatTable(posts) {
     return {
       t, n,
       reach: items.reduce((s,p)=>s+(p.media_reach||0),0)/n,
+      views: items.reduce((s,p)=>s+(p.media_views||0),0)/n,
       er: (() => { const vals = items.map(p=>{const r=p.media_reach||0; return r>0?(p.media_engagement||0)/r*100:null;}).filter(v=>v!==null); return vals.length ? vals.reduce((s,v)=>s+v,0)/vals.length : 0; })(),
       save: items.reduce((s,p)=>s+(p.media_saved||0),0)/n,
       share: items.reduce((s,p)=>s+(p.media_shares||0),0)/n,
@@ -761,7 +812,7 @@ function renderFormatTable(posts) {
     };
   }).filter(Boolean);
   if (stats.length === 0) return;
-  const fields = ['reach','er','save','share','comm'];
+  const fields = ['reach','views','er','save','share','comm'];
   const maxV = {}, minV = {};
   fields.forEach(f => { maxV[f] = Math.max(...stats.map(s=>s[f])); minV[f] = Math.min(...stats.map(s=>s[f])); });
   stats.forEach(s => {
@@ -771,6 +822,7 @@ function renderFormatTable(posts) {
       <td><span class="lab-fmt-badge ${s.t}">${s.t.toLowerCase()}</span></td>
       <td class="num">${s.n}</td>
       <td class="num ${cls(s.reach,'reach')}">${numIt(s.reach)}</td>
+      <td class="num ${cls(s.views,'views')}">${numIt(s.views)}</td>
       <td class="num ${cls(s.er,'er')}">${pct1(s.er)}</td>
       <td class="num ${cls(s.save,'save')}">${s.save.toFixed(1)}</td>
       <td class="num ${cls(s.share,'share')}">${s.share.toFixed(1)}</td>
@@ -788,11 +840,23 @@ function renderEngagementMix(posts) {
   if (tot === 0) return;
   const pct = v => (v/tot*100).toFixed(1);
   document.getElementById('mixSub').textContent = `Come si distribuiscono le ${numIt(tot)} interazioni`;
-  document.getElementById('mixBar').innerHTML = `
-    <div class="lab-mix-bar" style="width:${pct(tl)}%; background:#ff8c1e;">Like ${pct(tl)}%</div>
-    <div class="lab-mix-bar" style="width:${pct(th)}%; background:#5aaef0;">Share ${pct(th)}%</div>
-    <div class="lab-mix-bar" style="width:${pct(tc)}%; background:#36c976;">Comm ${pct(tc)}%</div>
-    <div class="lab-mix-bar" style="width:${pct(ts)}%; background:#a0a0a8;">Save ${pct(ts)}%</div>`;
+  // Sui segmenti stretti (sotto ~15%) l'etichetta interna non ci sta e viene
+  // tagliata ai due lati, illeggibile — sotto quella soglia mostro solo il
+  // colore nella barra e affido il numero esatto alla legenda qui sotto.
+  const segments = [
+    { label: 'Like', val: tl, color: '#ff8c1e' },
+    { label: 'Share', val: th, color: '#5aaef0' },
+    { label: 'Comm', val: tc, color: '#36c976' },
+    { label: 'Save', val: ts, color: '#a0a0a8' },
+  ];
+  document.getElementById('mixBar').innerHTML = segments.map(s => {
+    const p = pct(s.val);
+    const inline = p >= 15 ? `${s.label} ${p}%` : '';
+    return `<div class="lab-mix-bar" style="width:${p}%; background:${s.color};" title="${s.label} ${p}%">${inline}</div>`;
+  }).join('');
+  // Legenda già esistente (numeri assoluti) — la tengo, complementare alle
+  // percentuali della barra, invece di duplicarla con una seconda scrittura
+  // che la sovrascriverebbe subito dopo senza motivo.
   document.getElementById('mixLegend').innerHTML = `
     <span><i style="background:#ff8c1e"></i>${numIt(tl)} like</span>
     <span><i style="background:#5aaef0"></i>${numIt(th)} share</span>

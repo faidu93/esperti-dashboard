@@ -6,12 +6,59 @@
 // ============================================================================
 // PUBBLICAZIONE INSTAGRAM (upload media + coda programmata)
 // ============================================================================
-// PUBLISH SECRET: chiesto una volta e tenuto solo per la sessione corrente
-function getPublishSecret() {
+// PUBLISH SECRET: chiesto una volta e tenuto solo per la sessione corrente.
+// Modal in-pagina invece del prompt() nativo del browser — un prompt() stona
+// (e in una PWA a schermo intero può comportarsi in modo inconsistente).
+function publishSecretModalEl() {
+  let el = document.getElementById('publishSecretModal');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'publishSecretModal';
+  el.className = 'cal-modal-bg';
+  el.innerHTML = `
+    <div class="cal-modal" style="max-width:380px;">
+      <h3>🔒 Password richiesta</h3>
+      <div class="cal-field">
+        <label>Password di pubblicazione</label>
+        <input type="password" id="publishSecretInput" autocomplete="current-password" placeholder="Inserisci la password…">
+      </div>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button type="button" class="cal-btn" id="publishSecretCancel">Annulla</button>
+        <button type="button" class="cal-btn primary" id="publishSecretSubmit">Sblocca</button>
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  return el;
+}
+
+// Mostra il modal e risolve con la password inserita ('' se annullato).
+function askPublishSecret() {
+  return new Promise(resolve => {
+    const el = publishSecretModalEl();
+    const input = el.querySelector('#publishSecretInput');
+    const submitBtn = el.querySelector('#publishSecretSubmit');
+    const cancelBtn = el.querySelector('#publishSecretCancel');
+
+    const done = (value) => {
+      el.classList.remove('show');
+      submitBtn.onclick = null; cancelBtn.onclick = null; input.onkeydown = null;
+      resolve(value);
+    };
+    submitBtn.onclick = () => done(input.value.trim());
+    cancelBtn.onclick = () => done('');
+    input.onkeydown = (e) => { if (e.key === 'Enter') done(input.value.trim()); if (e.key === 'Escape') done(''); };
+
+    input.value = '';
+    el.classList.add('show');
+    setTimeout(() => input.focus(), 50);
+  });
+}
+
+async function getPublishSecret() {
   let s = '';
   try { s = sessionStorage.getItem('publish_secret') || localStorage.getItem('publish_secret') || ''; } catch(e) {}
   if (!s) {
-    s = (prompt('Inserisci la password di pubblicazione (PUBLISH_SECRET):') || '').trim();
+    s = await askPublishSecret();
     if (s) {
       try { sessionStorage.setItem('publish_secret', s); } catch(e) {}
       try { localStorage.setItem('publish_secret', s); } catch(e) {}
@@ -74,7 +121,7 @@ function renderProgressBar(elementId, pct, message, color = 'var(--accent)') {
     <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--ink-soft); font-family:var(--font-mono); margin-top:2px;">
       <span style="display:flex; align-items:center; gap:4px;">
         <span class="material-symbols-rounded" style="font-size:13px; animation:spin 1s linear infinite;">progress_activity</span>
-        ${message || 'Caricamento in corso…'}
+        ${esc(message || 'Caricamento in corso…')}
       </span>
       <strong style="color:var(--ink); font-weight:700;">${percentage}%</strong>
     </div>
@@ -152,11 +199,41 @@ function cloudinarySetupPrompt() {
 // Upload di un file su Supabase Storage tramite signed URL (bypass limite Vercel)
 // Per file >45MB usa automaticamente Cloudinary.
 // Flusso Supabase: 1) backend genera URL firmato → 2) PUT diretto al bucket
+// L'API di Instagram pubblica solo immagini JPEG: un PNG (o WebP, HEIC…) caricato così
+// com'è fa fallire la pubblicazione. Qui ogni immagine non JPEG diventa un JPEG di qualità
+// 0.92 con le stesse dimensioni, prima dell'upload. Le parti trasparenti diventano bianche.
+async function ensureJpeg(file) {
+  const isJpeg = /^image\/jpe?g$/i.test(file.type || '') || /\.jpe?g$/i.test(file.name || '');
+  if (isJpeg) return file;
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch (e) {
+    throw new Error(`Non riesco a convertire «${file.name}» in JPEG: salvala come JPEG e ricaricala.`);
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0);
+  if (bitmap.close) bitmap.close();
+  const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.92));
+  if (!blob) throw new Error(`Conversione in JPEG non riuscita per «${file.name}».`);
+  const name = (file.name || 'immagine').replace(/\.[^.]+$/, '') + '.jpg';
+  return new File([blob], name, { type: 'image/jpeg' });
+}
+
 async function uploadMediaToSupabase(file, onProgress) {
-  const secret = getPublishSecret();
+  const secret = await getPublishSecret();
   if (!secret) throw new Error('Password di pubblicazione mancante.');
 
   const isVideo = (file.type || '').startsWith('video') || /\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name || '');
+  if (!isVideo) {
+    if (onProgress) onProgress(2, 'Conversione in JPEG…');
+    file = await ensureJpeg(file);
+  }
 
   // File >45MB → carica automaticamente su Cloudinary (gratuito, fino a ~100MB)
   if (file.size > 45 * 1024 * 1024) {
@@ -215,7 +292,7 @@ async function uploadMediaToSupabase(file, onProgress) {
 // Se una singola chiamata fallisce per un errore di rete, il post resta comunque
 // salvato in coda lato server: si continua a ripollare invece di far fallire subito.
 async function pollReelPublish(postId, { onProgress, maxWaitMs = 180000, intervalMs = 4000 } = {}) {
-  const secret = getPublishSecret();
+  const secret = await getPublishSecret();
   if (!secret) throw new Error('Password di pubblicazione mancante.');
   const startedAt = Date.now();
   let attempt = 0;
@@ -251,7 +328,7 @@ async function pollReelPublish(postId, { onProgress, maxWaitMs = 180000, interva
 // L'update è usato quando si modifica un post già programmato dal calendario: senza,
 // ogni modifica creerebbe un secondo post duplicato invece di correggere quello esistente.
 async function schedulePublish({ mediaUrl, mediaKind, caption, scheduledAtIso, existingQueueId }) {
-  const secret = getPublishSecret();
+  const secret = await getPublishSecret();
   if (!secret) throw new Error('Password di pubblicazione mancante.');
 
   // Normalizza gli URL (es: conversione automatica di Google Drive / Dropbox in link diretti)
@@ -262,7 +339,9 @@ async function schedulePublish({ mediaUrl, mediaKind, caption, scheduledAtIso, e
 
   let mediaType = 'IMAGE';
   // Controlla video PRIMA di carosello: un Reel+copertina ha mediaUrl con virgola ma deve essere REELS
-  if (kindStr === 'video' || kindStr.includes('video')) {
+  if (kindStr === 'story') {
+    mediaType = 'STORY';
+  } else if (kindStr === 'video' || kindStr.includes('video')) {
     mediaType = 'REELS';
   } else if (kindStr === 'carousel' || (urlStr.includes(',') && !kindStr.includes('video'))) {
     mediaType = 'CAROUSEL_ALBUM';
@@ -295,13 +374,17 @@ async function loadPublishQueue() {
   const box = document.getElementById('queueList');
   if (!box) return;
   box.innerHTML = '<div style="font-family:var(--font-mono);font-size:12px;color:var(--ink-mute);padding:16px 0;text-align:center;">Carico la coda…</div>';
-  const secret = getPublishSecret();
+  const secret = await getPublishSecret();
   if (!secret) {
     box.innerHTML = '<div style="font-family:var(--font-mono);font-size:12px;color:var(--ink-mute);padding:16px 0;text-align:center;">Inserisci la password di pubblicazione (programma un post) per vedere la coda.</div>';
     return;
   }
   try {
-    const res = await fetch(`${BACKEND_BASE}/api/schedule?action=list`, {
+    // fetchWithRetry (non un fetch() nudo): un "Load failed" è quasi sempre un
+    // blip di rete transitorio (cold start di Vercel, mobile che perde un
+    // pacchetto) — prima bastava un singolo intoppo per far sparire la coda
+    // dalla dashboard senza nessun secondo tentativo.
+    const res = await fetchWithRetry(`${BACKEND_BASE}/api/schedule?action=list`, {
       headers: { 'X-Publish-Secret': secret }
     });
     const j = await res.json().catch(() => ({}));
@@ -313,13 +396,64 @@ async function loadPublishQueue() {
     const queue = Array.isArray(j.posts) ? j.posts : (Array.isArray(j.queue) ? j.queue : (Array.isArray(j) ? j : []));
     renderPublishQueue(queue);
   } catch (e) {
-    box.innerHTML = `<div style="font-family:var(--font-mono);font-size:12px;color:var(--warn);padding:16px 0;text-align:center;">Coda non disponibile al momento (${e.message}).</div>`;
+    box.innerHTML = `<div style="font-family:var(--font-mono);font-size:12px;color:var(--warn);padding:16px 0;text-align:center;">Coda non disponibile al momento (${esc(e.message)}).<div style="margin-top:10px;"><button onclick="loadPublishQueue()" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:var(--bg-elev-2);border:1px solid var(--line-strong);border-radius:6px;color:var(--ink);font-size:12px;font-family:var(--font-body);cursor:pointer;"><span class="material-symbols-rounded" style="font-size:15px;">refresh</span> Riprova</button></div></div>`;
   }
 }
 
+// Post in errore già segnalati con un toast in questa sessione — evita di
+// riproporre lo stesso avviso a ogni refresh silenzioso (SWR) della coda.
+const _alertedQueueErrorIds = new Set();
+const _alertedQueueOverdueIds = new Set();
 function renderPublishQueue(queue) {
   const box = document.getElementById('queueList');
   if (!box) return;
+
+  // Il calendario mostra anche i post in coda: gli passo la coda e lo ridisegno.
+  window.publishQueueItems = Array.isArray(queue) ? queue : [];
+  if (typeof calRender === 'function') { try { calRender(); } catch (e) { console.warn('calRender dopo la coda:', e); } }
+
+  // Avviso PROATTIVO: prima un post in errore si vedeva solo aprendo il tab
+  // Calendario e scorrendo fino alla coda — capitava di accorgersene solo
+  // dopo, a mancata pubblicazione già avvenuta. Ora, appena la coda viene
+  // caricata (succede già ad ogni apertura/refresh della dashboard), un
+  // errore nuovo salta fuori subito con un toast, da qualunque tab si sia.
+  const newErrors = queue.filter(p => p.status === 'error' && !_alertedQueueErrorIds.has(p.id));
+  if (newErrors.length > 0 && typeof toast === 'function') {
+    newErrors.forEach(p => _alertedQueueErrorIds.add(p.id));
+    const msg = newErrors.length === 1
+      ? "Un post in coda ha un errore di pubblicazione"
+      : `${newErrors.length} post in coda hanno un errore di pubblicazione`;
+    toast(msg, 'error', 10000, () => {
+      const btn = document.querySelector('.tab-btn[data-tab="calendario"]');
+      if (btn && typeof tabSwitch === 'function') tabSwitch(btn);
+      setTimeout(() => document.getElementById('queueList')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+    });
+  }
+
+  // Avviso "cron fermo": il backend NON ha un trigger periodico nativo (Vercel
+  // Hobby non supporta cron a frequenza < 1/giorno), quindi /api/cron-publish
+  // dipende da un chiamante esterno (cron-job.org, ogni 15 min). Se quel
+  // chiamante smette di funzionare, i post restano 'pending' per sempre
+  // senza che nessun errore venga mai scritto (nulla fallisce: semplicemente
+  // nessuno prova più a pubblicare). Unico modo per accorgersene: un post
+  // 'pending' il cui orario è passato da un bel po' è il sintomo diretto.
+  // Soglia a 25 min (~1 ciclo di margine oltre ai 15 min normali) per non
+  // scattare ad ogni giro su un post schedulato subito dopo un'esecuzione.
+  const OVERDUE_MS = 25 * 60 * 1000;
+  const now = Date.now();
+  const overdue = queue.filter(p => p.status === 'pending' && (now - new Date(p.scheduledAt).getTime()) > OVERDUE_MS && !_alertedQueueOverdueIds.has(p.id));
+  if (overdue.length > 0 && typeof toast === 'function') {
+    overdue.forEach(p => _alertedQueueOverdueIds.add(p.id));
+    const msg = overdue.length === 1
+      ? "Un post programmato è in ritardo: il cron di pubblicazione potrebbe essersi fermato"
+      : `${overdue.length} post programmati sono in ritardo: il cron di pubblicazione potrebbe essersi fermato`;
+    toast(msg, 'warn', 15000, () => {
+      const btn = document.querySelector('.tab-btn[data-tab="calendario"]');
+      if (btn && typeof tabSwitch === 'function') tabSwitch(btn);
+      setTimeout(() => document.getElementById('queueList')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+    });
+  }
+
   if (!queue.length) {
     box.innerHTML = '<div style="font-family:var(--font-mono);font-size:12px;color:var(--ink-mute);padding:16px 0;text-align:center;">Nessun post in coda.</div>';
     return;
@@ -350,13 +484,13 @@ function renderPublishQueue(queue) {
       <span class="material-symbols-rounded" style="color:${m.color};font-size:20px;">${m.icon}</span>
       <div class="queue-main">
         <div class="queue-cap">${cap}${cap.length >= 70 ? '…' : ''}</div>
-        <div class="queue-meta">${kind} · ${when} · <span style="color:${m.color};">${m.label}</span>${p.status==='error' && p.error ? ' · <span style="color:var(--neg);">'+p.error.slice(0,40)+'</span>' : ''}</div>
+        <div class="queue-meta">${kind} · ${when} · <span style="color:${m.color};">${m.label}</span>${p.status==='error' && p.error ? ' · <span style="color:var(--neg);">'+esc(p.error.slice(0,40))+'</span>' : ''}</div>
       </div>
       ${p.status === 'error' ? `
-      <button class="queue-del" style="color:var(--pos); margin-right:8px;" title="Riprova Pubblicazione" onclick="retryPublishQueue('${p.id}')"><span class="material-symbols-rounded">replay</span></button>
+      <button class="queue-del" style="color:var(--pos); margin-right:8px;" title="Riprova Pubblicazione" onclick="retryPublishQueue('${escId(p.id)}')"><span class="material-symbols-rounded">replay</span></button>
       ` : ''}
       ${canDelete ? `
-      <button class="queue-del" title="Rimuovi dalla coda" onclick="deleteFromQueue('${p.id}')"><span class="material-symbols-rounded">delete</span></button>
+      <button class="queue-del" title="Rimuovi dalla coda" onclick="deleteFromQueue('${escId(p.id)}')"><span class="material-symbols-rounded">delete</span></button>
       ` : ''}
     </div>`;
   });
@@ -365,7 +499,7 @@ function renderPublishQueue(queue) {
 
 // Riprova la pubblicazione di un post in errore
 async function retryPublishQueue(id) {
-  const secret = getPublishSecret();
+  const secret = await getPublishSecret();
   if (!secret) { alert('Password di pubblicazione mancante.'); return; }
 
   // Ripristina stato a pending prima del retry
@@ -390,6 +524,8 @@ async function retryPublishQueue(id) {
     } else if (j.failed > 0) {
       const errMsg = j.results?.find(r => !r.ok)?.error || 'Errore durante il tentativo';
       alert('⚠️ Riprova fallita: ' + errMsg);
+    } else if (j.message) {
+      alert('ℹ️ ' + j.message); // es. "Post già in elaborazione": un altro processo lo sta già pubblicando
     }
   } catch (e) {
     alert('Tentativo di ripubblicazione fallito: ' + e.message);
@@ -400,7 +536,7 @@ async function retryPublishQueue(id) {
 
 async function deleteFromQueue(id) {
   if (!confirm('Rimuovere questo post dalla coda di pubblicazione?')) return;
-  const secret = getPublishSecret();
+  const secret = await getPublishSecret();
   if (!secret) { alert('Password di pubblicazione mancante.'); return; }
   try {
     const res = await fetch(`${BACKEND_BASE}/api/schedule?action=delete&id=${encodeURIComponent(id)}`, {
@@ -430,7 +566,7 @@ async function deleteFromQueue(id) {
 
 async function clearPublishedQueue() {
   if (!confirm('Rimuovere definitivamente dalla lista tutti i post già pubblicati con successo?')) return;
-  const secret = getPublishSecret();
+  const secret = await getPublishSecret();
   if (!secret) { alert('Password di pubblicazione mancante.'); return; }
   
   const btn = document.getElementById('queueCleanBtn');
@@ -455,19 +591,20 @@ async function clearPublishedQueue() {
   }
 }
 
-// Aggiorna il badge nella barra di navigazione in alto
+// Aggiorna la riga di stato Cloudinary nel modal "Configura" (era un badge
+// fisso nella barra in alto, spostato qui per liberare spazio in nav).
 function updateNavCloudinaryBadge() {
-  const badgeText = document.getElementById('cloudinaryNavText');
-  const badgeIcon = document.getElementById('cloudinaryNavIcon');
-  if (!badgeText) return;
+  const badgeText = document.getElementById('stCloud');
+  const badgeIcon = document.getElementById('stCloudIcon');
+  if (!badgeText) return; // il modal "Configura" non è aperto, niente da aggiornare
 
   if (isCloudinaryConfigured()) {
     const { cloudName } = getCloudinaryConfig();
-    badgeText.textContent = `Cloud: ${cloudName}`;
+    badgeText.textContent = `Cloudinary (video >45MB) · attivo (${cloudName})`;
     if (badgeIcon) { badgeIcon.style.color = 'var(--pos)'; badgeIcon.textContent = 'cloud_done'; }
   } else {
-    badgeText.textContent = 'Cloud: configura';
-    if (badgeIcon) { badgeIcon.style.color = 'var(--accent)'; badgeIcon.textContent = 'cloud_upload'; }
+    badgeText.textContent = 'Cloudinary (video >45MB) · da configurare';
+    if (badgeIcon) { badgeIcon.style.color = 'var(--ink-mute)'; badgeIcon.textContent = 'cloud_upload'; }
   }
 }
 
@@ -600,8 +737,8 @@ function updateCalPreviewMedia(url, isVideo, resetIndex = true) {
 
   box.style.display = 'block';
   holder.innerHTML = isVideo
-    ? `<video src="${url}#t=0.5" style="width:100%;height:100%;object-fit:cover;display:block;" preload="metadata" muted playsinline autoplay loop></video>`
-    : `<img src="${url}" style="width:100%;height:100%;object-fit:cover;display:block;">`;
+    ? `<video src="${esc(url)}#t=0.5" style="width:100%;height:100%;object-fit:cover;display:block;" preload="metadata" muted playsinline autoplay loop></video>`
+    : `<img src="${esc(url)}" style="width:100%;height:100%;object-fit:cover;display:block;">`;
 
   // Sincronizza didascalia live
   calSyncLiveCaption();
@@ -655,14 +792,14 @@ function calPopulateExistingMedia(mediaType, mediaUrl) {
     document.getElementById('calCoverUrl').value = coverUrl;
     const coverPrev = document.getElementById('calCoverUploadPreview');
     if (coverPrev) {
-      coverPrev.innerHTML = `<div class="cal-preview-item"><img src="${coverUrl}" style="width:80px;height:80px;object-fit:cover;border-radius:6px;border:1px solid var(--line);"></div>`;
+      coverPrev.innerHTML = `<div class="cal-preview-item"><img src="${esc(coverUrl)}" style="width:80px;height:80px;object-fit:cover;border-radius:6px;border:1px solid var(--line);"></div>`;
       coverPrev.classList.add('show');
     }
     const coverRm = document.getElementById('calCoverUploadRemove');
     if (coverRm) coverRm.style.display = 'inline-block';
   }
 
-  const kind = mediaType === 'REELS' ? 'video' : (mediaType === 'CAROUSEL_ALBUM' ? 'carousel' : 'image');
+  const kind = mediaType === 'REELS' ? 'video' : (mediaType === 'STORY' ? 'story' : (mediaType === 'CAROUSEL_ALBUM' ? 'carousel' : 'image'));
   document.getElementById('calMediaUrl').value = mainUrls.join(',');
   document.getElementById('calMediaKind').value = kind;
 
@@ -674,8 +811,8 @@ function calPopulateExistingMedia(mediaType, mediaUrl) {
     const item = document.createElement('div');
     item.className = 'cal-preview-item';
     item.innerHTML = isVideo
-      ? `<video src="${url}#t=0.5" style="width:80px;height:80px;object-fit:cover;border-radius:6px;border:1px solid var(--line);" preload="metadata" muted playsinline></video>`
-      : `<img src="${url}" style="width:80px;height:80px;object-fit:cover;border-radius:6px;border:1px solid var(--line);">`;
+      ? `<video src="${esc(url)}#t=0.5" style="width:80px;height:80px;object-fit:cover;border-radius:6px;border:1px solid var(--line);" preload="metadata" muted playsinline></video>`
+      : `<img src="${esc(url)}" style="width:80px;height:80px;object-fit:cover;border-radius:6px;border:1px solid var(--line);">`;
     prev.appendChild(item);
     enablePreviewItemDrag(item, url, isVideo ? 'video' : 'image');
   });
@@ -684,7 +821,7 @@ function calPopulateExistingMedia(mediaType, mediaUrl) {
   if (removeBtn) removeBtn.style.display = 'inline-block';
 
   updateCalPreviewMedia(mainUrls[0], isVideoUrl(mainUrls[0]));
-  setCalPreviewAspect(mediaType === 'REELS' || isVideoUrl(mainUrls[0]) ? '9/16' : '4/5');
+  setCalPreviewAspect(mediaType === 'REELS' || mediaType === 'STORY' || isVideoUrl(mainUrls[0]) ? '9/16' : '4/5');
   renderProgressBar('calUploadStatus', 100, 'Media già caricato · sostituiscilo trascinandone uno nuovo se vuoi cambiarlo', 'var(--pos)');
 }
 
@@ -706,6 +843,36 @@ function calResetUpload() {
   updateCalPreviewMedia(null);
 }
 
+// Recupera il file condiviso da un'altra app (es. ChatGPT) tramite la Web
+// Share Target API — il Service Worker lo ha già salvato in una cache
+// temporanea (sw.js: handleShareTarget) prima di rimandare qui con ?shared=1.
+// Va chiamata a modal già aperto: simula la selezione del file come se
+// l'utente l'avesse scelto lui dall'input, così passa dallo stesso identico
+// percorso (anteprima, upload, tipo IMAGE/CAROUSEL/REELS) di sempre.
+async function loadSharedFileIntoModal() {
+  try {
+    const cache = await caches.open('pep-share-target');
+    const fileRes = await cache.match('/shared-file');
+    if (!fileRes) return; // niente condiviso, o già consumato
+    const metaRes = await cache.match('/shared-meta');
+    const meta = metaRes ? await metaRes.json() : {};
+    const blob = await fileRes.blob();
+    const file = new File([blob], meta.name || 'condiviso', { type: blob.type });
+
+    await calHandleFiles([file]);
+
+    const notes = document.getElementById('calNotes');
+    if (notes && !notes.value) notes.value = [meta.title, meta.text].filter(Boolean).join('\n\n');
+
+    // Consumo: un file condiviso una volta sola, non deve ricomparire in un
+    // modal aperto manualmente in seguito.
+    await cache.delete('/shared-file');
+    await cache.delete('/shared-meta');
+  } catch (e) {
+    console.warn('Recupero file condiviso fallito:', e.message);
+  }
+}
+
 async function calHandleFiles(files) {
   if (!files || !files.length) return;
   const platform = document.getElementById('calPlatform').value;
@@ -713,7 +880,11 @@ async function calHandleFiles(files) {
   const isCarousel = (platform === 'ig' && type === 'CAROUSEL_ALBUM');
 
   // Se non è carosello, carichiamo solo il primo file
-  const filesToUpload = isCarousel ? Array.from(files).slice(0, 10) : [files[0]];
+  // Limite caroselli: 10 elementi. L'app Instagram ne accetta 20, ma la Graph API
+  // usata per pubblicare i post programmati resta ferma a 10 — oltre viene rifiutato.
+  const allFiles = Array.from(files);
+  const wasTruncated = isCarousel && allFiles.length > 10;
+  const filesToUpload = isCarousel ? allFiles.slice(0, 10) : [files[0]];
 
   const status = document.getElementById('calUploadStatus');
   const prev = document.getElementById('calUploadPreview');
@@ -742,7 +913,7 @@ async function calHandleFiles(files) {
 
     if (i === 0) {
       updateCalPreviewMedia(localUrl, isVideo);
-      setCalPreviewAspect(type === 'REELS' || isVideo ? '9/16' : '4/5');
+      setCalPreviewAspect(type === 'REELS' || type === 'STORY' || isVideo ? '9/16' : '4/5');
     }
 
     const previewItem = document.createElement('div');
@@ -764,7 +935,7 @@ async function calHandleFiles(files) {
     } catch (e) {
       status.className = 'cal-upload-status err';
       status.style.color = 'var(--neg)';
-      status.innerHTML = '<span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle;margin-right:4px;">error</span> <strong>Errore caricamento:</strong> ' + (e.message || 'Errore durante l\'upload del file.');
+      status.innerHTML = '<span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle;margin-right:4px;">error</span> <strong>Errore caricamento:</strong> ' + esc(e.message || 'Errore durante l\'upload del file.');
       return;
     }
   }
@@ -772,10 +943,13 @@ async function calHandleFiles(files) {
   const mediaUrlInput = document.getElementById('calMediaUrl');
   const mediaKindInput = document.getElementById('calMediaKind');
   if (mediaUrlInput) mediaUrlInput.value = urls.join(',');
-  if (mediaKindInput) mediaKindInput.value = kinds.includes('video') ? 'video' : (kinds.length > 1 ? 'carousel' : 'image');
+  if (mediaKindInput) mediaKindInput.value = type === 'STORY' ? 'story' : (kinds.includes('video') ? 'video' : (kinds.length > 1 ? 'carousel' : 'image'));
 
   const reorderHint = kinds.length > 1 ? ' · trascina le diapositive per riordinarle' : '';
   renderProgressBar('calUploadStatus', 100, `Caricamento completato (${urls.length} file)${reorderHint} ✓`, 'var(--pos)');
+  if (wasTruncated) {
+    status.innerHTML += `<div style="margin-top:6px;color:var(--accent);"><span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle;margin-right:4px;">warning</span>Selezionati ${allFiles.length} file, uso solo i primi 10 — limite carosello di Instagram (l'app ne mostra 20, ma la pubblicazione via API si ferma a 10).</div>`;
+  }
   if (removeBtn) removeBtn.style.display = 'inline-block';
 }
 
@@ -882,7 +1056,7 @@ async function calHandleCoverFile(files) {
     if (removeBtn) removeBtn.style.display = 'inline-block';
   } catch (e) {
     status.className = 'cal-upload-status err';
-    status.innerHTML = '<span class="material-symbols-rounded" style="font-size:14px;">error</span> ' + (e.message || 'Errore upload');
+    status.innerHTML = '<span class="material-symbols-rounded" style="font-size:14px;">error</span> ' + esc(e.message || 'Errore upload');
     calResetCoverUpload();
   }
 }
@@ -969,7 +1143,7 @@ function loadingStep(id, label, state = 'active') {
   const row = document.createElement('div');
   row.className = `log-row ${state}`;
   row.id = `log-${id}`;
-  row.innerHTML = `<span class="log-ico material-symbols-rounded${spin}">${icons[state]||'circle'}</span><span>${label}</span>`;
+  row.innerHTML = `<span class="log-ico material-symbols-rounded${spin}">${icons[state]||'circle'}</span><span>${esc(label)}</span>`;
   if (_loadRows[id]) {
     _loadRows[id].replaceWith(row);
   } else {

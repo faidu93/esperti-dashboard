@@ -1,0 +1,405 @@
+// ============================================================================
+// js/10-profit.js — Due cose distinte, non confonderle:
+//   1. "Costi/Ricavi": ricavo del progetto (iscrizioni + quota extra 5€ aste,
+//      dall'inizio stagione) meno costi sostenuti → utile netto del progetto.
+//   2. "Saldo PayPal": tutto il denaro che dovrebbe fisicamente trovarsi sul
+//      conto PayPal — TUTTO ciò che è stato incassato (iscrizioni, aste per
+//      intero comprese di montepremio, FantaListone), senza filtri di data,
+//      meno gli stessi costi sostenuti. Il montepremio delle aste è ancora
+//      lì dentro finché non viene versato al vincitore, quindi conta.
+// Dipendenze: 01-api.js (BACKEND_BASE), 02-instagram-publish.js (getPublishSecret)
+// ============================================================================
+
+// Da quando si contano i ricavi del progetto (sezione Costi/Ricavi soltanto —
+// il saldo PayPal non filtra mai per data, conta tutto quello che è arrivato).
+const PROFIT_PERIOD_START = '2026-06-01';
+
+// FantaListone: quota fissa, nessuna colonna importo nel foglio.
+const FANTALISTONE_QUOTA = 10;
+// Un iscritto risulta nel foglio ma non paga la quota — va escluso dall'incasso.
+const FANTALISTONE_NON_PAGANTI = 1;
+
+// Costi, quote già pagate e quote fisse a persona NON stanno qui: questo file è
+// pubblico. Sono in data/profit-config.json della repo privata del backend e si
+// leggono con la password (GET /api/aste?action=profit-config).
+
+// Evita di rifare tutte le chiamate (iscritti + aste + FantaListone) ogni
+// volta che si riapre il tab Profit andando avanti e indietro — entro questa
+// finestra i dati già in memoria bastano.
+let profitCache = null; // { data, ts }
+// Ultimo conto economico calcolato con TUTTI i dati: se un caricamento fallisce si
+// mostra questo (con l'avviso) invece di una pagina vuota o, peggio, di ricavi parziali.
+const PROFIT_LAST_GOOD_KEY = 'epf_profit_last_good_v4';
+
+// Quota del Profeta: 20% di (numero totale di iscritti x quota standard), senza costi.
+// Contano tutti gli iscritti, anche chi ha pagato 0 o una quota ridotta, e ognuno
+// vale esattamente 15 euro.
+const QUOTA_ISCRIZIONE_STANDARD = 15;
+
+// Come si divide ogni riga del conto economico tra le tre parti.
+//   iscrizioni: prima la quota del Profeta (profeta, calcolata sul teorico iscritti x 15 €);
+//               il resto si divide a metà tra Direzionale ed Esperti (direzionale/esperti);
+//   aste:       una parte fissa agli Esperti, il resto al Direzionale;
+//   costi:      a metà tra Direzionale ed Esperti, il Profeta non sostiene costi.
+// Per costruzione Profeta + Direzionale + Esperti == utile netto.
+const QUOTA_ASTE_ESPERTI = 200;
+const PROFIT_SPLIT = {
+  iscrizioni: { profeta: 0.20, direzionale: 0.50, esperti: 0.50 },
+  aste:       { profeta: 0,    direzionale: 1,    esperti: 0 },
+  costi:      { profeta: 0,    direzionale: 0.50, esperti: 0.50 },
+};
+const PROFIT_CACHE_TTL_MS = 45 * 1000;
+
+async function loadProfitData(force) {
+  const box = document.getElementById('profitContent');
+  if (!box) return;
+
+  const secret = await getPublishSecret();
+  if (!secret) {
+    box.innerHTML = '<div style="font-family:var(--font-mono);font-size:12px;color:var(--ink-mute);padding:24px 0;text-align:center;">Inserisci la password di pubblicazione per vedere il conto economico.</div>';
+    return;
+  }
+
+  if (!force && profitCache && (Date.now() - profitCache.ts) < PROFIT_CACHE_TTL_MS) {
+    renderProfitContent(profitCache.data);
+    return;
+  }
+
+  box.innerHTML = '<div style="font-family:var(--font-mono);font-size:12px;color:var(--ink-mute);padding:24px 0;text-align:center;"><span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle;animation:spin 1s linear infinite;">progress_activity</span> Caricamento…</div>';
+
+  try {
+    const [subRes, asteRes, flRes, cfgRes] = await Promise.all([
+      fetchWithRetry(`${BACKEND_BASE}/api/subscribers`, { headers: { 'X-Publish-Secret': secret } }),
+      fetchWithRetry(`${BACKEND_BASE}/api/aste?action=summary&notify=0`, { headers: { 'X-Publish-Secret': secret } }),
+      fetchWithRetry(`${BACKEND_BASE}/api/aste?action=fantalistone-count`, { headers: { 'X-Publish-Secret': secret } }),
+      fetchWithRetry(`${BACKEND_BASE}/api/aste?action=profit-config`, { headers: { 'X-Publish-Secret': secret } }),
+    ]);
+
+    // Password sbagliata: niente ripiego sul conto salvato, che contiene nomi e quote.
+    if ([subRes, asteRes, flRes, cfgRes].some(r => r.status === 401)) {
+      clearPublishSecret();
+      profitCache = null;
+      try { localStorage.removeItem(PROFIT_LAST_GOOD_KEY); } catch (err) {}
+      box.innerHTML = '<div style="font-family:var(--font-mono);font-size:12px;color:var(--neg);padding:24px 0;text-align:center;">Password non corretta. Riapri il tab Profit e inseriscila di nuovo.</div>';
+      return;
+    }
+
+    const subJson = await subRes.json().catch(() => ({}));
+    if (!subRes.ok || subJson.error) {
+      if (subRes.status === 401) clearPublishSecret();
+      throw new Error(subJson.error || `HTTP ${subRes.status} (iscritti)`);
+    }
+    const asteJson = await asteRes.json().catch(() => ({}));
+    if (!asteRes.ok || asteJson.error) {
+      if (asteRes.status === 401) clearPublishSecret();
+      throw new Error(asteJson.error || `HTTP ${asteRes.status} (aste)`);
+    }
+    const flJson = await flRes.json().catch(() => ({}));
+    if (!flRes.ok || flJson.error) {
+      if (flRes.status === 401) clearPublishSecret();
+      throw new Error(flJson.error || `HTTP ${flRes.status} (FantaListone)`);
+    }
+
+    const config = await cfgRes.json().catch(() => ({}));
+    if (!cfgRes.ok || !Array.isArray(config.PROFIT_COSTI)) {
+      if (cfgRes.status === 401) clearPublishSecret();
+      throw new Error(config.error || `HTTP ${cfgRes.status} (costi e quote)`);
+    }
+    const { PROFIT_COSTI } = config;
+
+    const subscribers = Array.isArray(subJson.subscribers) ? subJson.subscribers : [];
+    const asteRows = Array.isArray(asteJson.aste) ? asteJson.aste : [];
+    // Un'asta che non si è letta non ha i suoi importi: sommarla come 0 farebbe
+    // risultare i ricavi più bassi del vero senza dire niente. Meglio fermarsi.
+    const asteNonLette = asteRows.filter(r => r.error);
+    if (asteNonLette.length > 0) {
+      throw new Error(`${asteNonLette.length} aste non lette (${asteNonLette.map(r => r.name).join(', ')}): ricavi incompleti`);
+    }
+    const fantalistoneCount = Number(flJson.count) || 0;
+
+    // --- 1) Costi/Ricavi: solo il ricavo del progetto, dall'inizio stagione ---
+    const periodStart = new Date(PROFIT_PERIOD_START);
+    const iscrizioniStagione = subscribers.filter(s => {
+      const d = new Date((s.date || '').replace(' ', 'T'));
+      return !isNaN(d.getTime()) && d >= periodStart;
+    });
+    const ricavoIscrizioni = iscrizioniStagione.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+    // Quota extra aste: solo i 5€, mai il montepremio (va al vincitore).
+    const ricavoAste = asteRows.reduce((sum, r) => sum + (r.progetto || 0), 0);
+    const ricavoTotale = ricavoIscrizioni + ricavoAste;
+
+    const costiSostenuti = PROFIT_COSTI.filter(c => !c.previsto);
+    const costiPrevisti = PROFIT_COSTI.filter(c => c.previsto);
+    const totaleCostiSostenuti = costiSostenuti.reduce((sum, c) => sum + c.importo, 0);
+    const totaleCostiPrevisti = costiPrevisti.reduce((sum, c) => sum + c.importo, 0);
+    const utile = ricavoTotale - totaleCostiSostenuti;
+
+    // --- 2) Saldo PayPal: TUTTO quello che è stato incassato, senza filtri di
+    //     data — comprese le quote intere delle aste (montepremio incluso, è
+    //     ancora fisicamente sul conto finché non viene versato al vincitore). ---
+    const incassoIscrizioniTotale = subscribers.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+    const incassoAsteTotale = asteRows.reduce((sum, r) => sum + (r.totale || 0), 0);
+    const fantalistonePaganti = Math.max(0, fantalistoneCount - FANTALISTONE_NON_PAGANTI);
+    const incassoFantalistone = fantalistonePaganti * FANTALISTONE_QUOTA;
+    const incassoComplessivo = incassoIscrizioniTotale + incassoAsteTotale + incassoFantalistone;
+    const saldoPaypal = incassoComplessivo - totaleCostiSostenuti;
+
+    const d = {
+      config,
+      ricavoIscrizioni, numIscrizioni: iscrizioniStagione.length,
+      // Base della quota del Profeta: tutti gli iscritti della stagione, anche a 0 €.
+      numQuotaProfeta: iscrizioniStagione.length,
+      ricavoAste,
+      ricavoTotale,
+      totaleCostiSostenuti, totaleCostiPrevisti,
+      utile,
+      incassoIscrizioniTotale, numIscrizioniTotale: subscribers.length,
+      incassoAsteTotale,
+      incassoFantalistone, fantalistoneCount, fantalistonePaganti,
+      incassoComplessivo,
+      saldoPaypal,
+    };
+    profitCache = { data: d, ts: Date.now() };
+    try { localStorage.setItem(PROFIT_LAST_GOOD_KEY, JSON.stringify({ d, ts: Date.now() })); } catch (err) {}
+    renderProfitContent(d);
+  } catch (e) {
+    let ultimo = null;
+    try { ultimo = JSON.parse(localStorage.getItem(PROFIT_LAST_GOOD_KEY) || 'null'); } catch (err) {}
+    if (ultimo && ultimo.d) {
+      renderProfitContent(ultimo.d);
+      const quando = new Date(ultimo.ts).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      box.insertAdjacentHTML('afterbegin', `
+        <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--neg);border:1px solid var(--neg);border-radius:8px;padding:10px 14px;margin-bottom:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+          <span>Dati non aggiornati: ${esc(e.message)}. Mostro l'ultimo conto completo, salvato il ${quando}.</span>
+          <button onclick="loadProfitData(true)" style="padding:5px 12px;background:var(--bg-elev-2);border:1px solid var(--line-strong);border-radius:6px;color:var(--ink);font-size:12px;cursor:pointer;">Riprova</button>
+        </div>`);
+      return;
+    }
+    // Errori di rete transitori (es. "Load failed") capitano — un pulsante per
+    // riprovare sul colpo è meglio che dover cambiare tab e tornare indietro.
+    box.innerHTML = `
+      <div style="font-family:var(--font-mono);font-size:12px;color:var(--neg);padding:24px 0;text-align:center;">
+        Impossibile caricare il conto economico: ${esc(e.message)}
+        <div style="margin-top:12px;">
+          <button onclick="loadProfitData(true)" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:var(--bg-elev-2);border:1px solid var(--line-strong);border-radius:6px;color:var(--ink);font-size:12px;font-family:var(--font-body);cursor:pointer;">
+            <span class="material-symbols-rounded" style="font-size:15px;">refresh</span> Riprova
+          </button>
+        </div>
+      </div>`;
+  }
+}
+
+function renderProfitContent(d) {
+  const box = document.getElementById('profitContent');
+  if (!box) return;
+  const { PAYPAL_QUOTE_PAGATE, PROFIT_COSTI, DIREZIONALE_FISSI,
+    QUOTA_PROFETA_FISSA, QUOTA_ESPERTI_FISSA, QUOTA_DIREZIONALE_FISSA } = d.config;
+  // Le quote pagate si tolgono qui (non in loadProfitData): così valgono anche per
+  // i conti salvati prima e non si sottraggono mai due volte.
+  const totaleQuotePagate = PAYPAL_QUOTE_PAGATE.reduce((sum, q) => sum + q.importo, 0);
+  const saldoPaypalNetto = d.saldoPaypal - totaleQuotePagate;
+
+  const costiRowsHtml = PROFIT_COSTI.map(c => `
+    <tr>
+      <td style="color:var(--ink-mute); font-family:var(--font-mono); font-size:11px;">${c.mese}</td>
+      <td style="color:var(--ink);">${c.descrizione}${c.previsto ? ' <span style="font-family:var(--font-mono); font-size:10px; color:var(--accent); border:1px solid var(--accent); border-radius:4px; padding:1px 5px; margin-left:4px;">previsto</span>' : ''}</td>
+      <td style="text-align:right; font-family:var(--font-mono); font-weight:600; color:${c.previsto ? 'var(--ink-mute)' : 'var(--neg)'};">€${c.importo}</td>
+    </tr>
+  `).join('');
+
+  const fmtEuro = n => Number.isInteger(n) ? n : n.toFixed(2);
+  // Suddivisione per riga: ogni importo (iscrizioni, quota extra aste, costi) si
+  // distribuisce con le percentuali di PROFIT_SPLIT; le quote finali sono la somma
+  // delle righe, con i costi in negativo. Per costruzione Profeta + Direzionale +
+  // Esperti == utile netto.
+  const PARTI = ['profeta', 'direzionale', 'esperti'];
+  const haPaganti = typeof d.numQuotaProfeta === 'number'; // assente nei conti salvati da versioni precedenti
+  const teoricoPaganti = haPaganti ? d.numQuotaProfeta * QUOTA_ISCRIZIONE_STANDARD : null;
+  // senza il numero degli iscritti (conti salvati da versioni precedenti) ripiega sul 20% del ricavo reale
+  const quotaProfetaIscrizioni = PROFIT_SPLIT.iscrizioni.profeta * (haPaganti ? teoricoPaganti : d.ricavoIscrizioni);
+  const righeSplit = [
+    { label: '🎟️ Iscrizioni', totale: d.ricavoIscrizioni, regola: PROFIT_SPLIT.iscrizioni, segno: 1,
+      // il Profeta prende il 20% di tutti gli iscritti x 15 €, non del ricavo reale;
+      // il resto delle iscrizioni va a metà a Direzionale ed Esperti
+      override: {
+        profeta: quotaProfetaIscrizioni,
+        direzionale: (d.ricavoIscrizioni - quotaProfetaIscrizioni) * PROFIT_SPLIT.iscrizioni.direzionale,
+        esperti: (d.ricavoIscrizioni - quotaProfetaIscrizioni) * PROFIT_SPLIT.iscrizioni.esperti,
+      },
+      nota: haPaganti ? `Profeta 20% × ${d.numQuotaProfeta} iscritti × ${QUOTA_ISCRIZIONE_STANDARD}€ = 20% × ${fmtEuro(teoricoPaganti)}€ · il resto 50% · 50%` : 'Profeta 20% · il resto 50% · 50%' },
+    { label: '🔨 Aste', totale: d.ricavoAste,       regola: PROFIT_SPLIT.aste,       segno: 1,
+      override: { profeta: 0, direzionale: d.ricavoAste - QUOTA_ASTE_ESPERTI, esperti: QUOTA_ASTE_ESPERTI },
+      nota: `Esperti ${QUOTA_ASTE_ESPERTI}€ fissi · il resto al Direzionale` },
+    { label: '💸 Costi', totale: d.totaleCostiSostenuti, regola: PROFIT_SPLIT.costi,  segno: -1 },
+    // costi previsti (abbonamenti fino ad aprile): detratti subito, così il conto è "pulito"
+    ...(d.totaleCostiPrevisti > 0 ? [{ label: '🔮 Previsti', totale: d.totaleCostiPrevisti, regola: PROFIT_SPLIT.costi, segno: -1 }] : []),
+  ].map(r => ({ ...r, parti: Object.fromEntries(PARTI.map(k => [k, (r.override && k in r.override) ? r.override[k] : r.segno * r.totale * r.regola[k]])) }));
+  // Le quote di Esperti e Direzionale sono fisse: quello che il calcolo darebbe in più
+  // (o in meno, per esempio se i costi cambiano) viene spostato nella riserva con una riga
+  // dedicata, così la tabella resta coerente.
+  const adeguaEsperti = QUOTA_ESPERTI_FISSA - righeSplit.reduce((sum, r) => sum + r.parti.esperti, 0);
+  const adeguaProfeta = QUOTA_PROFETA_FISSA - righeSplit.reduce((sum, r) => sum + r.parti.profeta, 0);
+  const adeguaDirezionale = QUOTA_DIREZIONALE_FISSA - righeSplit.reduce((sum, r) => sum + r.parti.direzionale, 0);
+  if (Math.abs(adeguaEsperti) > 0.005 || Math.abs(adeguaDirezionale) > 0.005 || Math.abs(adeguaProfeta) > 0.005) {
+    righeSplit.push({ label: '🏦 Alla riserva', totale: 0, segno: 1, regola: { profeta: 0, direzionale: 0, esperti: 0 },
+      nota: `Quote fisse (Profeta ${fmtEuro(QUOTA_PROFETA_FISSA)}€, Direzionale ${fmtEuro(QUOTA_DIREZIONALE_FISSA)}€, Esperti ${fmtEuro(QUOTA_ESPERTI_FISSA)}€): la differenza va nella riserva`,
+      parti: { profeta: adeguaProfeta, direzionale: adeguaDirezionale, esperti: adeguaEsperti } });
+  }
+  const quota = Object.fromEntries(PARTI.map(k => [k, righeSplit.reduce((sum, r) => sum + r.parti[k], 0)]));
+  const quotaDirezionale = quota.direzionale;
+  // Quota del Direzionale per persona: importi fissi; l'avanzo va in riserva.
+  const totaleFissiDirezionale = Object.values(DIREZIONALE_FISSI).reduce((a, b) => a + b, 0);
+  const avanzoDirezionale = quotaDirezionale - totaleFissiDirezionale;
+  const quotePersoneDirezionale = Object.entries(DIREZIONALE_FISSI).map(([nome, importo]) => ({ nome, importo, nota: 'fissa' }));
+  const fmtSigned = n => (n < 0 ? '−' : '') + '€' + fmtEuro(Math.abs(n));
+  const fmtRegola = reg => PARTI.map(k => Math.round(reg[k] * 100) + '%').join(' · ');
+  // Tabella compatta (sta nella larghezza di un telefono): numeri senza €.
+  const fmtN = n => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('it-IT', { maximumFractionDigits: 2 });
+  const cellaN = 'text-align:right; font-family:var(--font-mono); white-space:nowrap; padding:5px 2px;';
+  const splitRowsHtml = righeSplit.map(r => `
+    <tr>
+      <td style="color:var(--ink); padding:5px 2px;" title="${esc(r.nota || fmtRegola(r.regola))}">${r.label}</td>
+      <td style="${cellaN} color:var(--ink-soft);">${fmtN(r.segno * r.totale)}</td>
+      ${PARTI.map(k => `<td style="${cellaN} color:${r.parti[k] < 0 ? 'var(--neg)' : (r.parti[k] === 0 ? 'var(--ink-mute)' : 'var(--ink)')};">${fmtN(r.parti[k])}</td>`).join('')}
+    </tr>`).join('');
+  // Controllo di coerenza: la somma delle tre quote deve coincidere con l'utile netto;
+  // se non coincide per qualche motivo la differenza resta visibile, non assegnata.
+  const sommaQuote = PARTI.reduce((sum, k) => sum + quota[k], 0);
+  const utileDopoPrevisti = d.utile - (d.totaleCostiPrevisti || 0);
+  const nonAssegnato = utileDopoPrevisti - sommaQuote;
+  // Riserva per il prossimo anno: l'avanzo del Direzionale più ogni ricavo non distribuito.
+  const riservaProssimoAnno = avanzoDirezionale + nonAssegnato;
+
+  box.innerHTML = `
+    <div class="panel profit-conto" style="margin-bottom:28px;">
+      <style>
+        .profit-conto .mini-table td, .profit-conto .mini-table th { padding:5px 2px; }
+        .profit-costi > summary::-webkit-details-marker { display:none; }
+        .profit-costi[open] .profit-costi-chevron { transform:rotate(180deg); }
+        .profit-grid { display:grid; gap:6px; }
+        .profit-grid .mini-card { padding:7px 8px; min-width:0; }
+        .profit-grid .mini-value { font-size:15px; white-space:nowrap; }
+        .profit-grid .mini-label { font-size:9px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      </style>
+      <div class="panel-title"><span class="material-symbols-rounded">account_balance</span> Conto economico</div>
+      <div class="panel-sub">Da giugno in poi · il montepremio non è ricavo · FantaListone escluso</div>
+
+      <div class="profit-grid" style="grid-template-columns:repeat(3,1fr); margin:10px 0;">
+        <div class="mini-card"><div class="mini-label">💰 Ricavi</div><div class="mini-value" style="color:var(--accent);">€${fmtEuro(d.ricavoTotale)}</div></div>
+        <div class="mini-card"><div class="mini-label">💸 Costi</div><div class="mini-value" style="color:var(--neg);">€${fmtEuro(d.totaleCostiSostenuti)}</div>${d.totaleCostiPrevisti > 0 ? `<div style="font-family:var(--font-mono); font-size:10px; color:var(--ink-mute); white-space:nowrap;">+ €${fmtEuro(d.totaleCostiPrevisti)} previsti</div>` : ''}</div>
+        <div class="mini-card"><div class="mini-label">${d.utile >= 0 ? '📈' : '📉'} Utile</div><div class="mini-value" style="color:${d.utile >= 0 ? 'var(--pos)' : 'var(--neg)'};">€${fmtEuro(d.utile)}</div></div>
+      </div>
+
+      <table class="mini-table" style="font-size:11.5px; text-align:left; width:100%;">
+        <thead>
+          <tr style="color:var(--ink-mute); font-family:var(--font-mono); font-size:9.5px; text-transform:uppercase;">
+            <th style="font-weight:600;">Voce (€)</th>
+            <th style="font-weight:600; text-align:right;">Tot.</th>
+            <th style="font-weight:600; text-align:right;">Profeta</th>
+            <th style="font-weight:600; text-align:right;">Dir.</th>
+            <th style="font-weight:600; text-align:right;">Esperti</th>
+          </tr>
+        </thead>
+        <tbody>${splitRowsHtml}</tbody>
+        <tfoot>
+          <tr style="border-top:2px solid var(--line-strong); font-weight:700;">
+            <td style="color:var(--ink); padding:5px 2px;">Spettante</td>
+            <td style="${cellaN} color:${utileDopoPrevisti >= 0 ? 'var(--pos)' : 'var(--neg)'};">${fmtN(utileDopoPrevisti)}</td>
+            ${PARTI.map(k => `<td style="${cellaN} color:${quota[k] >= 0 ? 'var(--pos)' : 'var(--neg)'};">${fmtN(quota[k])}</td>`).join('')}
+          </tr>
+        </tfoot>
+      </table>
+      <div style="font-family:var(--font-mono); font-size:9.5px; color:var(--ink-mute); margin:4px 0 10px;">
+        Iscrizioni: Profeta 20% × ${haPaganti ? `${d.numQuotaProfeta} × ${QUOTA_ISCRIZIONE_STANDARD}€` : 'ricavo'}, resto 50/50 · Aste: ${QUOTA_ASTE_ESPERTI}€ agli Esperti · Costi 50/50, previsti fino ad aprile
+      </div>
+
+      <div class="mini-section-label" style="color:var(--accent); margin-bottom:4px;">Direzionale per persona</div>
+      <div class="profit-grid" style="grid-template-columns:repeat(5,1fr);">
+        ${quotePersoneDirezionale.map(p => `<div class="mini-card" title="${esc(p.nota)}">
+          <div class="mini-label">${p.nome}</div>
+          <div class="mini-value">€${fmtEuro(Math.round(p.importo * 100) / 100)}</div>
+        </div>`).join('')}
+        <div class="mini-card" title="avanzo del Direzionale e ricavi non distribuiti">
+          <div class="mini-label">Riserva</div>
+          <div class="mini-value" style="color:${riservaProssimoAnno < 0 ? 'var(--neg)' : 'var(--pos)'};">${fmtSigned(Math.round(riservaProssimoAnno * 100) / 100)}</div>
+        </div>
+      </div>
+      <div style="font-family:var(--font-mono); font-size:9.5px; color:var(--ink-mute); margin-top:4px;">Riserva = avanzo per il prossimo anno${Math.abs(nonAssegnato) >= 0.005 ? ` (di cui ${fmtSigned(nonAssegnato)} non assegnati)` : ''}</div>
+
+      <details class="profit-costi" style="margin-top:10px;">
+        <summary style="list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px; user-select:none;">
+          <span class="mini-section-label" style="color:var(--neg); margin:0;">Dettaglio costi</span>
+          <span style="display:inline-flex; align-items:center; gap:4px; font-family:var(--font-mono); font-size:12px; font-weight:700; color:var(--neg);">
+            €${d.totaleCostiSostenuti}
+            <span class="material-symbols-rounded profit-costi-chevron" style="font-size:18px; color:var(--ink-mute); transition:transform .2s;">expand_more</span>
+          </span>
+        </summary>
+        <table class="mini-table" style="font-size:12px; text-align:left; margin-top:6px;">
+          <tbody>${costiRowsHtml}</tbody>
+          <tfoot>
+            <tr style="border-top:2px solid var(--line-strong); font-weight:700;">
+              <td colspan="2" style="color:var(--ink);">Totale sostenuti</td>
+              <td style="text-align:right; font-family:var(--font-mono); color:var(--neg);">€${d.totaleCostiSostenuti}</td>
+            </tr>
+            ${d.totaleCostiPrevisti > 0 ? `<tr style="font-weight:700;">
+              <td colspan="2" style="color:var(--ink-mute);">Totale previsti (fino ad aprile)</td>
+              <td style="text-align:right; font-family:var(--font-mono); color:var(--ink-mute);">€${d.totaleCostiPrevisti}</td>
+            </tr>` : ''}
+          </tfoot>
+        </table>
+      </details>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><span class="material-symbols-rounded">account_balance_wallet</span> Saldo PayPal</div>
+      <div class="panel-sub">Tutto l'incassato, senza filtri di data — montepremio delle aste compreso, perché è ancora lì finché non lo versiamo al vincitore</div>
+
+      <div class="kpi-band" style="margin:14px 0 16px;">
+        <div class="kpi">
+          <div class="kpi-label">💳 Incassato totale</div>
+          <div class="kpi-value accent">€${d.incassoComplessivo}</div>
+          <div class="kpi-target">Iscrizioni + aste + FantaListone</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">💸 Costi sostenuti</div>
+          <div class="kpi-value" style="color:var(--neg);">€${d.totaleCostiSostenuti}</div>
+          <div class="kpi-target">Stessi costi di sopra</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">🤝 Quote pagate</div>
+          <div class="kpi-value" style="color:var(--neg);">€${totaleQuotePagate}</div>
+          <div class="kpi-target">Profeta e direttivo</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">🏦 Saldo atteso</div>
+          <div class="kpi-value" style="color:${saldoPaypalNetto >= 0 ? 'var(--pos)' : 'var(--neg)'};">€${saldoPaypalNetto}</div>
+          <div class="kpi-target">Incassato meno costi e quote pagate</div>
+        </div>
+      </div>
+
+      <table class="mini-table" style="font-size:13px;">
+        <tbody>
+          <tr>
+            <td style="color:var(--ink);">🎟️ Iscrizioni</td>
+            <td style="color:var(--ink-mute); font-family:var(--font-mono); font-size:11px;">${d.numIscrizioniTotale} iscritti</td>
+            <td style="text-align:right; font-family:var(--font-mono); font-weight:700; color:var(--ink-soft);">€${d.incassoIscrizioniTotale}</td>
+          </tr>
+          <tr>
+            <td style="color:var(--ink);">🔨 Aste</td>
+            <td style="color:var(--ink-mute); font-family:var(--font-mono); font-size:11px;">Tutte le quote</td>
+            <td style="text-align:right; font-family:var(--font-mono); font-weight:700; color:var(--ink-soft);">€${d.incassoAsteTotale}</td>
+          </tr>
+          <tr>
+            <td style="color:var(--ink);">🏆 FantaListone</td>
+            <td style="color:var(--ink-mute); font-family:var(--font-mono); font-size:11px;">${d.fantalistonePaganti} paganti × 10€ (${d.fantalistoneCount} iscritti)</td>
+            <td style="text-align:right; font-family:var(--font-mono); font-weight:700; color:var(--ink-soft);">€${d.incassoFantalistone}</td>
+          </tr>
+          ${PAYPAL_QUOTE_PAGATE.map(q => `<tr>
+            <td style="color:var(--ink);">🤝 ${q.chi}</td>
+            <td style="color:var(--ink-mute); font-family:var(--font-mono); font-size:11px;">quota pagata · ${q.mese}</td>
+            <td style="text-align:right; font-family:var(--font-mono); font-weight:700; color:var(--neg); white-space:nowrap;">−€${q.importo}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}

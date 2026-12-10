@@ -49,15 +49,6 @@ function renderDemographics(demo) {
 
   content.innerHTML = html;
   if (sub) sub.textContent = numIt(totCategorizzati) + ' follower categorizzati · dati Meta';
-
-  // Aggiorno l'insight "Audience iper-qualificata" nella Strategia con numeri reali
-  const insight = document.getElementById('insightAudience');
-  if (insight && totGenderDich > 0 && totAge > 0) {
-    const pctM = Math.round((M/totGenderDich)*100);
-    const core = ((age['25-34']||0) + (age['35-44']||0));
-    const pctCore = Math.round((core/totAge)*100);
-    insight.textContent = `${pctM}% maschi sui categorizzati · ${pctCore}% fascia 25-44 · italiani città Serie A. Profilo perfetto del fantallenatore.`;
-  }
 }
 
 function demoRow(label, pctVal, barWidth) {
@@ -110,7 +101,7 @@ function renderFollowerAnalysis(daily) {
   el('follNew', (netF >= 0 ? '+' : '') + netF);
   // Chart
   const ctx = document.getElementById('chartFollowers');
-  if (!ctx) return;
+  if (!ctx || typeof Chart === 'undefined') return;
   // Distruggo il grafico precedente su questo canvas, se esiste
   if (window.followersChart) { window.followersChart.destroy(); window.followersChart = null; }
   window.followersChart = new Chart(ctx.getContext('2d'), {
@@ -141,6 +132,16 @@ let gcalTokenClient = null;
 let gcalSignedIn = false;
 let gcalEvents = []; // cache eventi Google
 
+// Niente più rinnovi automatici del token. Il token Google dura 1 ora e, con il
+// solo login nel browser (Google Identity Services), ogni rinnovo apre una
+// finestra di Google: farlo da timer o al caricamento della pagina faceva
+// ricomparire il popup "da solo" anche se Calendar era già collegato. Ora:
+// token valido nel browser → si riusa senza popup; token scaduto → la barra
+// mostra "Sessione scaduta" e il rinnovo parte solo da un click dell'utente.
+function gcalWasConnected() {
+  try { return localStorage.getItem('gcal_was_signed_in') === '1'; } catch (e) { return false; }
+}
+
 function gcalUpdateUI() {
   const status = document.getElementById('gcalStatus');
   const loginBtn = document.getElementById('gcalLoginBtn');
@@ -150,9 +151,15 @@ function gcalUpdateUI() {
     status.innerHTML = '<strong style="color:var(--pos);">✓ Connesso a Google Calendar</strong> · sync automatico ogni 60s · <span id="gcalEvtCount">' + gcalEvents.length + '</span> eventi caricati';
     loginBtn.style.display = 'none';
     logoutBtn.style.display = 'inline-flex';
+  } else if (gcalWasConnected()) {
+    status.innerHTML = '<strong>Sessione Google scaduta</strong> · dura 1 ora · tocca Riconnetti per ripartire (un secondo, senza password)';
+    loginBtn.style.display = 'inline-flex';
+    loginBtn.lastChild.textContent = 'Riconnetti';
+    logoutBtn.style.display = 'inline-flex';
   } else {
     status.innerHTML = '<strong>Google Calendar non connesso</strong> · accedi per sincronizzare post pianificati tra dispositivi e team';
     loginBtn.style.display = 'inline-flex';
+    loginBtn.lastChild.textContent = 'Accedi a Google';
     logoutBtn.style.display = 'none';
   }
   // Aggiorno anche l'onboarding banner
@@ -243,21 +250,15 @@ async function gcalInit() {
   }
   // gapi è caricato ma gapi.client potrebbe non esistere ancora — lo carico
   if (!gapi.client) {
-    console.log('[gcalInit] caricando gapi.client...');
-    gapi.load('client', () => {
-      console.log('[gcalInit] gapi.client caricato, riprendo init');
-      gcalInit();
-    });
+    gapi.load('client', () => gcalInit());
     return;
   }
-  console.log('[gcalInit] gapi.client pronto, init in corso');
   // Init GAPI con Calendar API (gapi.client è già pronto a questo punto)
   if (!gapi.client.calendar) {
     try {
       await gapi.client.init({
         discoveryDocs: ['https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest']
       });
-      console.log('[gcalInit] gapi.client.calendar inizializzato');
     } catch(e) {
       console.error('[gcalInit] GAPI init error:', e);
       return;
@@ -269,10 +270,8 @@ async function gcalInit() {
       client_id: GCAL_CLIENT_ID,
       scope: GCAL_SCOPES,
       callback: async (resp) => {
-        console.log('[token callback] response:', resp.error || 'success');
         if (resp.error) {
           if (resp.error === 'interaction_required' || resp.error === 'login_required' || resp.error === 'consent_required') {
-            console.log('[token callback] richiede interazione utente:', resp.error);
             gcalUpdateUI();
             return;
           }
@@ -303,7 +302,6 @@ async function gcalInit() {
             await gapi.client.init({
               discoveryDocs: ['https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest']
             });
-            console.log('[token callback] gapi.client.calendar inizializzato');
           } catch(e) {
             console.error('[token callback] gapi.client.init error:', e);
             alert('Errore inizializzazione Calendar API: ' + (e.message || 'sconosciuto'));
@@ -317,7 +315,12 @@ async function gcalInit() {
         if (!window.gcalRefreshInterval) {
           window.gcalRefreshInterval = setInterval(gcalLoadEvents, 60000);
         }
-        gcalScheduleSilentRefresh(expiresAt);
+        gcalScheduleExpiry(expiresAt);
+      },
+      // Popup chiuso/bloccato dall'utente: non è un errore da mostrare.
+      error_callback: (err) => {
+        console.warn('[gcal] login non completato:', err && err.type);
+        gcalUpdateUI();
       }
     });
     // Auto-restore se c'è un token valido
@@ -327,65 +330,46 @@ async function gcalInit() {
     // così a ogni refresh NON ripropongo il login se il token è ancora buono.
     const stillValid = savedToken && (Date.now() < expires - 2*60*1000);
 
-    console.log('[gcalInit] token cached:', !!savedToken, 'valid:', stillValid, 'expires in (s):', Math.round((expires - Date.now())/1000));
-
     if (stillValid) {
       // IMPORTANTE: setto il token in gapi PRIMA di marcare signed-in
       // Altrimenti gapi.client.calendar.X() chiamerebbe senza autenticazione
       gapi.client.setToken({ access_token: savedToken });
       gcalSignedIn = true;
-      console.log('[gcalInit] token ripristinato, signed in');
       gcalUpdateUI();
       gcalLoadEvents();
       if (!window.gcalRefreshInterval) {
         window.gcalRefreshInterval = setInterval(gcalLoadEvents, 60000);
       }
-      gcalScheduleSilentRefresh(expires);
-    } else if (localStorage.getItem('gcal_was_signed_in') === '1') {
-      console.log('[gcalInit] token scaduto/assente ma flag was_signed_in c’è, tento silent refresh');
-      // L'utente si era loggato — tenta silent auth (no popup)
-      gcalUpdateUI();
-      setTimeout(() => gcalSilentRefresh(), 500);
+      gcalScheduleExpiry(expires);
     } else {
-      console.log('[gcalInit] primo accesso, mostro banner login');
+      // Token assente o scaduto: nessun popup automatico. Se Calendar era già
+      // collegato la barra propone "Riconnetti" (un click dell'utente).
       gcalUpdateUI();
     }
   } catch(e) { console.error('Token client init error:', e); gcalUpdateUI(); }
 }
 
 
-// Silent refresh: richiede un nuovo access token senza popup (se l'utente
-// è ancora loggato a Google nel browser). Per casi in cui il token è scaduto.
-function gcalSilentRefresh() {
-  if (!gcalTokenClient) return;
-  try {
-    // prompt: '' = silent — niente popup, niente richiesta di consenso.
-    // Funziona se l'utente è già loggato a Google nel browser.
-    gcalTokenClient.requestAccessToken({ prompt: '' });
-  } catch (e) {
-    console.warn('Silent refresh fallito:', e);
-  }
+// Alla scadenza del token ferma la sincronizzazione e mostra "Riconnetti".
+// Non apre nessuna finestra Google: il rinnovo parte solo da gcalLogin().
+function gcalScheduleExpiry(expiresAt) {
+  if (window.gcalExpiryTimer) clearTimeout(window.gcalExpiryTimer);
+  const ms = expiresAt - Date.now() - 60 * 1000; // 1 min di margine
+  window.gcalExpiryTimer = setTimeout(gcalHandleExpiry, Math.max(ms, 0));
 }
 
-// Programma un silent refresh ~1 minuto prima che il token scada
-function gcalScheduleSilentRefresh(expiresAt) {
-  if (window.gcalSilentRefreshTimer) clearTimeout(window.gcalSilentRefreshTimer);
-  const msUntilRefresh = expiresAt - Date.now() - 60 * 1000; // 1 min prima
-  if (msUntilRefresh > 0) {
-    window.gcalSilentRefreshTimer = setTimeout(() => {
-      console.log('Silent refresh del token Google...');
-      gcalSilentRefresh();
-    }, msUntilRefresh);
-  }
+function gcalHandleExpiry() {
+  gcalSignedIn = false;
+  if (window.gcalRefreshInterval) { clearInterval(window.gcalRefreshInterval); window.gcalRefreshInterval = null; }
+  gcalUpdateUI();
 }
 
 function gcalLogin() {
   if (!gcalTokenClient) { alert('Google non ancora pronto. Riprova tra qualche secondo.'); return; }
   // prompt:'' riusa il consenso già dato (niente schermata ripetuta se già autorizzato).
   // Se non c'è ancora alcun consenso, Google mostra comunque il popup la prima volta.
-  // Il flag forza 'consent' solo se l'utente preme di nuovo dopo un fallimento.
-  const needConsent = (localStorage.getItem('gcal_was_signed_in') !== '1');
-  gcalTokenClient.requestAccessToken({ prompt: needConsent ? 'consent' : '' });
+  // hint: preseleziona l'account del progetto, così la finestra si chiude da sola.
+  gcalTokenClient.requestAccessToken({ prompt: gcalWasConnected() ? '' : 'consent', hint: GCAL_CALENDAR_ID });
 }
 
 function gcalLogout() {
@@ -400,24 +384,20 @@ function gcalLogout() {
   gcalSignedIn = false;
   gcalEvents = [];
   if (window.gcalRefreshInterval) { clearInterval(window.gcalRefreshInterval); window.gcalRefreshInterval = null; }
-  if (window.gcalSilentRefreshTimer) { clearTimeout(window.gcalSilentRefreshTimer); window.gcalSilentRefreshTimer = null; }
+  if (window.gcalExpiryTimer) { clearTimeout(window.gcalExpiryTimer); window.gcalExpiryTimer = null; }
   gcalUpdateUI();
   calRender();
 }
 
 async function gcalLoadEvents() {
-  if (!gcalSignedIn) { console.log('[gcalLoadEvents] skipped: not signed in'); return; }
-  if (typeof gapi === 'undefined' || !gapi.client || !gapi.client.calendar) {
-    console.log('[gcalLoadEvents] skipped: gapi not ready');
-    return;
-  }
+  if (!gcalSignedIn) return;
+  if (typeof gapi === 'undefined' || !gapi.client || !gapi.client.calendar) return;
   if (!gcalEnsureToken()) {
     console.warn('[gcalLoadEvents] token non disponibile');
     gcalSignedIn = false;
     gcalUpdateUI();
     return;
   }
-  console.log('[gcalLoadEvents] loading from', GCAL_CALENDAR_ID);
   try {
     const timeMin = new Date(Date.now() - 60*24*3600*1000).toISOString();
     const timeMax = new Date(Date.now() + 180*24*3600*1000).toISOString();
@@ -429,16 +409,14 @@ async function gcalLoadEvents() {
       orderBy: 'startTime'
     });
     gcalEvents = resp.result.items || [];
-    console.log('[gcalLoadEvents] loaded', gcalEvents.length, 'events');
     const countEl = document.getElementById('gcalEvtCount');
     if (countEl) countEl.textContent = gcalEvents.length;
     calRender(); ytRender();
   } catch(e) {
     console.error('gcalLoadEvents error:', e);
     if (e?.status === 401 || e?.result?.error?.code === 401) {
-      // Token scaduto → tento silent refresh PRIMA di sloggare l'utente
-      console.log('Token scaduto, tento silent refresh...');
-      gcalSilentRefresh();
+      // Token scaduto/revocato: niente popup, la barra propone "Riconnetti"
+      gcalHandleExpiry();
     }
   }
 }
@@ -459,15 +437,12 @@ function gcalEnsureToken() {
   }
   const current = gapi.client.getToken();
   if (!current || current.access_token !== savedToken) {
-    console.log('[gcalEnsureToken] re-setto token in gapi');
     gapi.client.setToken({ access_token: savedToken });
   }
   return true;
 }
 
 async function gcalCreateEvent(platform, date, time, type, title, notes, host, queuePostId) {
-  console.log('[gcalCreateEvent] start', { platform, date, time, type, title, host });
-
   // Diagnostica preliminare
   if (typeof gapi === 'undefined' || !gapi.client) {
     const msg = 'Google API non caricata. Ricarica la pagina e riprova.';
@@ -510,14 +485,11 @@ async function gcalCreateEvent(platform, date, time, type, title, notes, host, q
     extendedProperties: { private: { platform, type, title, notes: notes||'', host: host||'', queuePostId: queuePostId||'' } }
   };
 
-  console.log('[gcalCreateEvent] sending', { calendarId: GCAL_CALENDAR_ID, resource });
-
   try {
     const resp = await gapi.client.calendar.events.insert({
       calendarId: GCAL_CALENDAR_ID,
       resource
     });
-    console.log('[gcalCreateEvent] success', resp.result);
     await gcalLoadEvents();
     return resp.result;
   } catch(e) {
@@ -543,7 +515,6 @@ async function gcalCreateEvent(platform, date, time, type, title, notes, host, q
 }
 
 async function gcalUpdateEvent(eventId, platform, date, time, type, title, notes, host, queuePostId) {
-  console.log('[gcalUpdateEvent] start', { eventId, platform, date, time, type, host });
   if (typeof gapi === 'undefined' || !gapi.client || !gapi.client.calendar) {
     alert('Google API non caricata. Ricarica la pagina.'); return false;
   }
@@ -575,7 +546,6 @@ async function gcalUpdateEvent(eventId, platform, date, time, type, title, notes
         extendedProperties: { private: { platform, type, title, notes: notes||'', host: host||'', queuePostId: queuePostId||'' } }
       }
     });
-    console.log('[gcalUpdateEvent] success');
     await gcalLoadEvents();
     return true;
   } catch(e) {
@@ -597,7 +567,6 @@ async function gcalUpdateEvent(eventId, platform, date, time, type, title, notes
 }
 
 async function gcalDeleteEvent(eventId) {
-  console.log('[gcalDeleteEvent] start', { eventId });
   if (typeof gapi === 'undefined' || !gapi.client || !gapi.client.calendar) {
     alert('Google API non caricata. Ricarica la pagina.'); return false;
   }
@@ -611,7 +580,6 @@ async function gcalDeleteEvent(eventId) {
   }
   try {
     await gapi.client.calendar.events.delete({ calendarId: GCAL_CALENDAR_ID, eventId });
-    console.log('[gcalDeleteEvent] success');
     await gcalLoadEvents();
     return true;
   } catch(e) {
@@ -701,24 +669,19 @@ function updateOnboarding() {
   // solo a guidare la connessione di Google Calendar.
   banner.style.display = hasGoogle ? 'none' : 'block';
 
-  // Step 1: Google
+  // Step 1: Google (nella strip compatta lo status inline è solo rumore —
+  // il bottone "Accedi" dice già tutto; quando è connesso la strip è nascosta).
   const step1Card = document.getElementById('step1Card');
   const step1Status = document.getElementById('step1Status');
   const loginBtn = document.getElementById('onboardingLoginBtn');
-  if (hasGoogle) {
-    step1Card.style.opacity = '0.6';
-    step1Card.style.borderLeftColor = 'var(--pos)';
-    step1Status.innerHTML = '<span style="color:var(--pos);">✓ Completato</span>';
-    if (loginBtn) {
+  if (step1Status) step1Status.textContent = '';
+  if (step1Card) step1Card.style.opacity = '1';
+  if (loginBtn) {
+    if (hasGoogle) {
       loginBtn.innerHTML = '<span class="material-symbols-rounded" style="font-size:16px;">check_circle</span>Connesso';
       loginBtn.style.background = 'var(--pos)';
       loginBtn.disabled = true;
-    }
-  } else {
-    step1Card.style.opacity = '1';
-    step1Card.style.borderLeftColor = 'var(--accent)';
-    step1Status.textContent = 'da fare';
-    if (loginBtn) {
+    } else {
       loginBtn.innerHTML = '<span class="material-symbols-rounded" style="font-size:16px;">login</span>Accedi a Google';
       loginBtn.style.background = 'var(--accent)';
       loginBtn.disabled = false;
@@ -780,10 +743,12 @@ function intelRestoreFields() {
       });
     }
   } catch(e) {}
+  // La chiave YouTube NON è più nel codice (il repo è pubblico): si inserisce a mano nel campo
+  // e resta solo in questo browser (localStorage). Va creata su Google Cloud limitata a
+  // YouTube Data API v3 e al referrer https://faidu93.github.io/*.
   const ytKeyEl = document.getElementById('ytApiKey');
   if (ytKeyEl && !ytKeyEl.value) {
-    try { ytKeyEl.value = atob('QUl6YVN5QlB0bzk0RkwxcTlfWUpoS1hWX042Z0Q1dmNITGZwMUVN'); } catch(e) {}
-    intelSaveField('ytApiKey');
+    try { ytKeyEl.value = localStorage.getItem('intel_yt_apikey') || ''; } catch(e) {}
   }
   ytRenderChannelChips();
 }
@@ -815,8 +780,8 @@ function ytRenderChannelChips() {
   }
   container.innerHTML = channels.map(ch => `
     <span class="ch-chip" style="display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line-strong);border-radius:14px;padding:3px 10px;font-family:var(--font-mono);font-size:11.5px;color:var(--ink);">
-      <span style="color:var(--accent);">▶</span> ${ch}
-      <button type="button" onclick="ytRemoveChannelChip('${ch.replace(/'/g, "\\'")}')" style="background:none;border:none;color:var(--ink-mute);cursor:pointer;font-size:13px;padding:0;margin-left:2px;line-height:1;" title="Rimuovi">&times;</button>
+      <span style="color:var(--accent);">▶</span> ${esc(ch)}
+      <button type="button" data-ch="${esc(ch)}" onclick="ytRemoveChannelChip(this.dataset.ch)" style="background:none;border:none;color:var(--ink-mute);cursor:pointer;font-size:15px;padding:8px 10px;margin:-8px -6px -8px 0;line-height:1;touch-action:manipulation;" title="Rimuovi" aria-label="Rimuovi">&times;</button>
     </span>
   `).join('');
 }
@@ -878,7 +843,7 @@ let ytKeyIdx = 0;
 async function fetchYtApi(buildUrlFn) {
   const userKey = (document.getElementById('ytApiKey')?.value || '').trim() || localStorage.getItem('intel_yt_apikey') || '';
   const pool = userKey ? [userKey] : [];
-  if (pool.length === 0) throw new Error('Nessuna chiave YouTube API disponibile. Inseriscine una.');
+  if (pool.length === 0) throw new Error('Nessuna chiave YouTube API: incollala nel campo «API Key YouTube Data v3» (si salva solo su questo dispositivo).');
 
   let attempts = 0;
   let lastError = null;
@@ -994,6 +959,19 @@ async function runYtCompetitorAnalysis() {
         if (!channelId.startsWith('UC')) {
           throw new Error(`Impossibile risolvere l'ID per "${ch}".`);
         }
+
+        // Iscritti: i canali noti saltano la ricerca per handle, quindi il conteggio restava 0 e
+        // non veniva mai salvato (colonna sempre a "—"). Una chiamata leggera per id (1 unità di quota).
+        if (!subscriberCount) {
+          try {
+            const stData = await fetchYtApi(k => 'https://www.googleapis.com/youtube/v3/channels?part=statistics&id=' + encodeURIComponent(channelId) + '&key=' + k);
+            subscriberCount = parseInt(stData.items?.[0]?.statistics?.subscriberCount || 0) || 0;
+          } catch(err) {
+            console.warn('Iscritti non disponibili per ' + ch + ':', err);
+          }
+        }
+        window.ytChannelSubs = window.ytChannelSubs || {};
+        window.ytChannelSubs[ch] = subscriberCount;
 
         const uploadsPlaylistId = 'UU' + channelId.slice(2);
 
@@ -1145,10 +1123,10 @@ async function runYtCompetitorAnalysis() {
       const cellCountText = stat.count > 0 ? `${stat.count} <span style="color:var(--ink-mute);font-size:10px;font-weight:400;">(${fmtRate}/sett.)</span>` : '0';
       
       const hasError = window.ytChannelErrors?.[ch];
-      const errorIndicator = hasError ? ` <span title="${hasError.replace(/"/g, '&quot;')}" style="color:#ef4444;cursor:help;font-weight:bold;">⚠️</span>` : '';
+      const errorIndicator = hasError ? ` <span title="${esc(hasError)}" style="color:#ef4444;cursor:help;font-weight:bold;">⚠️</span>` : '';
       
       tableHtml += `<tr style="border-bottom:1px solid var(--line);color:var(--ink-mid);">
-          <td style="padding:8px 6px;text-align:left;font-weight:600;font-family:var(--font-mono);font-size:10px;">${ch}${errorIndicator}</td>
+          <td style="padding:8px 6px;text-align:left;font-weight:600;font-family:var(--font-mono);font-size:10px;">${esc(ch)}${errorIndicator}</td>
           <td style="padding:8px 6px;text-align:right;font-family:var(--font-mono);color:var(--ink-soft);">${hasError ? '—' : (fmtSubs || '—')}</td>
           <td style="padding:8px 6px;text-align:center;font-weight:600;font-family:var(--font-mono);">${hasError ? '<span style="color:#ef4444;font-size:10px;">Errore API</span>' : cellCountText}</td>
           <td style="padding:8px 6px;text-align:right;font-family:var(--font-mono);color:var(--accent);font-weight:600;">${fmtChAvgDur}</td>
@@ -1177,32 +1155,32 @@ function renderYtRawTable(videos) {
   
   let h = '';
   sorted.forEach(v => {
-    const watchUrl = 'https://youtube.com/watch?v=' + v.videoId;
-    const channelUrl = 'https://youtube.com/' + v.channel;
+    const watchUrl = 'https://youtube.com/watch?v=' + encodeURIComponent(v.videoId);
+    const channelUrl = 'https://youtube.com/' + encodeURIComponent(v.channel);
     const engColor = v.engScore >= 5 ? '#2ec4b6' : v.engScore >= 2 ? '#ff9f1c' : 'var(--ink-mute)';
-    const descText = v.description ? v.description.slice(0, 100) + (v.description.length > 100 ? '…' : '') : '';
+    const descText = v.description ? esc(v.description.slice(0, 100) + (v.description.length > 100 ? '…' : '')) : '';
     
     h += `
       <div class="yt-card">
         <div class="yt-card-thumb">
           <a href="${watchUrl}" target="_blank" rel="noopener">
-            <img src="${v.thumbnail || 'https://img.youtube.com/vi/' + v.videoId + '/mqdefault.jpg'}" alt="cover" loading="lazy">
+            <img src="${esc(v.thumbnail || 'https://img.youtube.com/vi/' + encodeURIComponent(v.videoId) + '/mqdefault.jpg')}" alt="cover" loading="lazy">
           </a>
         </div>
         <div class="yt-card-content">
           <div>
             <div class="yt-card-channel">
-              <a href="${channelUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;font-weight:600;">${v.channel}</a>
+              <a href="${channelUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;font-weight:600;">${esc(v.channel)}</a>
             </div>
-            <div class="yt-card-title" title="${v.title}">
-              <a href="${watchUrl}" target="_blank" rel="noopener">${v.title}</a>
+            <div class="yt-card-title" title="${esc(v.title)}">
+              <a href="${watchUrl}" target="_blank" rel="noopener">${esc(v.title)}</a>
             </div>
             ${descText ? `<div style="font-size:10.5px;color:var(--ink-soft);margin-bottom:6px;line-height:1.35;">${descText}</div>` : ''}
           </div>
           <div class="yt-card-footer" style="color:#e2e8f0;">
-            <span style="font-size:10px;color:#cbd5e1;font-weight:500;">${v.publishedAt}</span>
+            <span style="font-size:10px;color:#cbd5e1;font-weight:500;">${esc(v.publishedAt)}</span>
             <div class="yt-card-stats" style="color:#f8fafc;font-weight:600;">
-              <span style="color:#f8fafc;">⏱️ ${v.durationFormatted || '—'}</span>
+              <span style="color:#f8fafc;">⏱️ ${esc(v.durationFormatted || '—')}</span>
               <span style="color:#f8fafc;">👁 ${fmt(v.views)}</span>
               <span style="color:#f8fafc;">💬 ${fmt(v.comments)}</span>
             </div>

@@ -23,6 +23,19 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { background: var(--bg); overflow-x: hidden; }
 * { box-sizing: border-box; }
+
+/* --safe-top = spazio da lasciare in cima per la status bar di sistema.
+   In un browser normale vale 0. Nella PWA installata (display-mode: standalone)
+   garantiamo un minimo di 44px anche se env(safe-area-inset-top) non risponde
+   (succede se la PWA è stata installata prima di viewport-fit=cover, o su
+   alcuni iPhone): max() prende il valore reale del notch quando c'è. */
+:root { --safe-top: env(safe-area-inset-top, 0px); }
+@media (display-mode: standalone) {
+  :root { --safe-top: max(env(safe-area-inset-top, 0px), 44px); }
+}
+@media (display-mode: standalone) and (min-width: 768px) {
+  :root { --safe-top: env(safe-area-inset-top, 0px); } /* su desktop/tablet niente minimo forzato */
+}
 html { -webkit-text-size-adjust: 100%; }
 body {
   font-family: var(--font-body);
@@ -38,6 +51,11 @@ body {
 .nav {
   border-bottom: 1px solid var(--line); background: rgba(10,12,18,0.85);
   position: sticky; top: 0; z-index: 50; backdrop-filter: blur(12px);
+  /* PWA installata (status bar iOS "black-translucent"): il contenuto va sotto
+     l'orologio/batteria di sistema. Questo padding spinge la barra sotto la
+     status bar, e lo sfondo del nav ci si estende dietro. Su browser normale
+     env(safe-area-inset-top) è 0, quindi nessun effetto. */
+  padding-top: var(--safe-top);
 }
 .nav-inner {
   max-width: 1320px; margin: 0 auto; padding: 18px 28px;
@@ -49,7 +67,12 @@ body {
 .brand-text { display: flex; flex-direction: column; gap: 1px; }
 .brand-name { font-family: var(--font-display); font-weight: 600; font-size: 15px; letter-spacing: -0.01em; line-height: 1.2; }
 .brand-tag { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-mute); letter-spacing: 0.04em; text-transform: uppercase; }
-.nav-cluster { display: flex; align-items: center; gap: 14px; }
+.nav-cluster { display: flex; align-items: center; gap: 10px; }
+/* Sotto-gruppi della barra in alto: raggruppano gli elementi per funzione
+   (stato dati / azioni di aggiornamento) invece di allinearli tutti allo
+   stesso livello — riorganizzazione per rendere la barra più leggibile. */
+.nav-group { display: flex; align-items: center; gap: 8px; }
+.nav-divider { width: 1px; align-self: stretch; min-height: 20px; background: var(--line); }
 .nav-status {
   display: inline-flex; align-items: center; gap: 7px;
   padding: 6px 11px; background: rgba(255,140,30,0.08);
@@ -77,28 +100,8 @@ body {
 #btnForceRefreshAllTop:hover { background: rgba(255,140,30,0.12); border-color: rgba(255,140,30,0.3); color: var(--accent); }
 
 .container { max-width: 1360px; margin: 0 auto; padding: 44px 28px 60px; }
-
-/* ============ HERO ============ */
-.hero { margin-bottom: 40px; }
-.hero-eyebrow {
-  font-family: var(--font-mono); font-size: 11px; color: var(--accent);
-  letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500;
-  margin-bottom: 14px; display: inline-flex; align-items: center; gap: 8px;
-}
-.hero-eyebrow::before { content: ''; width: 24px; height: 1px; background: var(--accent); }
-.hero-title {
-  font-family: var(--font-display);
-  font-size: 44px; font-weight: 700; letter-spacing: -0.03em;
-  line-height: 1.05; margin-bottom: 14px; max-width: 820px;
-}
-.hero-title .accent { color: var(--accent); }
-.hero-lede { font-size: 16px; color: var(--ink-soft); max-width: 680px; line-height: 1.55; }
-.hero-meta {
-  margin-top: 20px; display: flex; flex-wrap: wrap; gap: 20px;
-  font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-mute);
-}
-.hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
-.hero-meta .material-symbols-rounded { font-size: 14px; }
+/* (Il vecchio blocco ".hero*" è stato rimosso: la sezione hero non esiste più
+   nell'HTML da diverso tempo — erano ~30 regole morte sparse nel file.) */
 
 /* ============ FUNNEL SUMMARY (sopra KPI band) ============ */
 .funnel-bar {
@@ -227,6 +230,15 @@ body {
   font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-mute); margin-bottom: 20px;
   text-transform: uppercase; letter-spacing: 0.05em;
 }
+
+/* ============ PROFIT TAB (compact, riusate anche in altri riepiloghi) ============ */
+.mini-label { font-family: var(--font-mono); font-size: 10px; color: var(--ink-mute); text-transform: uppercase; }
+.mini-section-label { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+.mini-card { background: var(--bg-elev-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.mini-value { font-family: var(--font-display); font-size: 18px; font-weight: 800; color: var(--ink-soft); }
+.mini-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.mini-table td { padding: 7px 4px; }
+.mini-table tr + tr { border-top: 1px solid var(--line); }
 .chart-wrap { position: relative; width: 100%; }
 .chart-wrap.h-260 { height: 260px; }
 
@@ -290,12 +302,12 @@ body {
 
 /* ============ WEEKS ============ */
 .weeks-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-.week-card { background: var(--bg-elev-2); border-radius: 8px; padding: 14px 16px; border-top: 2px solid var(--ink-mute); position: relative; }
-.week-card.best { border-top-color: var(--pos); background: linear-gradient(180deg, rgba(54,201,118,0.07) 0%, var(--bg-elev-2) 100%); }
-.week-card.strong { border-top-color: var(--accent); }
-.week-card.mid { border-top-color: rgba(255,140,30,0.5); }
-.week-card.weak { border-top-color: rgba(255,140,30,0.2); }
-.week-card.current { border-top-color: var(--accent-bright); }
+.week-card { background: var(--bg-elev-2); border-radius: 8px; padding: 14px 16px 14px 18px; position: relative; border-left: 3px solid var(--ink-mute); }
+.week-card.best { border-left-color: var(--pos); background: linear-gradient(90deg, rgba(54,201,118,0.06) 0%, var(--bg-elev-2) 60%); }
+.week-card.strong { border-left-color: var(--accent); }
+.week-card.mid { border-left-color: rgba(255,140,30,0.5); }
+.week-card.weak { border-left-color: rgba(255,140,30,0.2); }
+.week-card.current { border-left-color: var(--accent-bright); }
 
 .week-posts .week-metric-val { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .week-types { display: inline-flex; gap: 4px; font-size: 9.5px; font-weight: 600; }
@@ -331,6 +343,9 @@ body {
 .lab-fmt-table td { padding: 11px 6px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
 .lab-fmt-table td.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 500; }
 .lab-fmt-table tr:last-child td { border-bottom: none; }
+.post-kpi-scroll { max-height: 440px; overflow-y: auto; margin-top: 8px; }
+.post-kpi-table th { position: sticky; top: 0; background: var(--bg-elev); }
+.post-kpi-table .post-kpi-title a { color: inherit; text-decoration: none; }
 .lab-fmt-badge { font-family: var(--font-mono); font-size: 10px; padding: 3px 7px; border-radius: 4px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; background: var(--bg-elev-2); }
 .lab-fmt-badge.IMAGE { color: var(--info); }
 .lab-fmt-badge.CAROUSEL { color: var(--accent-bright); }
@@ -359,7 +374,7 @@ body {
 .top-item-collab { font-family: var(--font-mono); font-size: 10px; padding: 2px 6px; border-radius: 3px; background: rgba(90,174,240,0.12); color: var(--info); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
 
 /* ============ PI LIST ============ */
-.lab-pi-row { display: grid; grid-template-columns: 24px 60px 50px minmax(0, 1fr) 60px 75px; gap: 12px; padding: 11px 0; align-items: center; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.lab-pi-row { display: grid; grid-template-columns: 24px 60px 50px minmax(0, 1fr) 60px 75px 75px; gap: 12px; padding: 11px 0; align-items: center; border-bottom: 1px solid var(--line); font-size: 12.5px; }
 .lab-pi-row:last-child { border-bottom: none; }
 .lab-pi-bar-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .lab-pi-title { min-width: 0; font-size: 12px; color: var(--ink); font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -435,23 +450,6 @@ body {
 
 /* ============ ACTIONABLE ============ */
 
-/* ============ INSIGHTS ============ */
-.insight { background: var(--bg-elev); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin-bottom: 10px; border-left: 2px solid var(--accent); }
-.insight.pos { border-left-color: var(--pos); }
-.insight.neg { border-left-color: var(--neg); }
-.insight.opp { border-left-color: var(--info); }
-.insight-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.insight-head .material-symbols-rounded { font-size: 18px; }
-.insight.pos .insight-head .material-symbols-rounded { color: var(--pos); }
-.insight.neg .insight-head .material-symbols-rounded { color: var(--neg); }
-.insight.opp .insight-head .material-symbols-rounded { color: var(--info); }
-.insight-title { font-family: var(--font-display); font-size: 13px; font-weight: 600; color: var(--ink); }
-.insight-body { font-size: 12.5px; line-height: 1.6; color: var(--ink-soft); }
-.insight-list { margin-top: 8px; padding-left: 0; list-style: none; }
-.insight-list li { padding: 4px 0; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink); }
-.insight-list li::before { content: '→ '; color: var(--info); }
-.pillar-col-title { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-mute); margin-bottom: 12px; font-weight: 500; }
-
 /* ============ MODAL & FOOTER ============ */
 .footer { margin-top: 60px; padding: 28px 0 0; border-top: 1px solid var(--line-strong); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-mute); letter-spacing: 0.04em; }
 .footer-brand { display: flex; align-items: center; gap: 10px; }
@@ -475,9 +473,13 @@ body {
 /* ──────────────────────────────────────────
    RESPONSIVE — tablet (≤1100px)
 ────────────────────────────────────────── */
+/* ---- Responsive: KPI band e funnel a 3 colonne poi impilati ---- */
 @media (max-width: 1100px) {
   .kpi-band { grid-template-columns: repeat(3, 1fr); }
-  .funnel-bar { grid-template-columns: 1fr; }
+  /* flex-column invece di grid 1fr: con 3-4 .funnel-step il grid a colonna
+     singola creava comunque colonne implicite (tracce strette affiancate che
+     sforavano lo schermo). In colonna flex si impilano e basta. */
+  .funnel-bar { display: flex; flex-direction: column; grid-template-columns: none; }
   .funnel-step { border-right: none; border-bottom: 1px solid var(--line); padding: 14px 18px; }
   .funnel-step:last-child { border-bottom: none; }
   .funnel-step-arrow { display: none !important; }
@@ -492,24 +494,24 @@ body {
 @media (max-width: 768px) {  /* Anti-overflow mobile */
   .panel, .section, .container, .heatmap-wrap, .tab-nav { max-width: 100%; }
   img, canvas, svg { max-width: 100%; height: auto; }
-  .heatmap-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  /* La heatmap ora si adatta alla larghezza (celle fluide), niente scroll. */
+  .heatmap-wrap { overflow-x: visible; }
 
   /* Generali */
   .container { padding: 20px 14px 40px; }
   .nav-inner { padding: 12px 14px; gap: 10px; }
-  .section { margin-bottom: 36px; }
+  .section { margin-bottom: 28px; }
   .panel { padding: 16px 14px; }
-  .section-title { font-size: 20px; }
+  .section-title { font-size: 19px; }
+  /* Testata di sezione più compatta su mobile (meno spazio morto in cima). */
+  .section-head { margin-bottom: 16px; padding-bottom: 12px; }
+  .section-eyebrow { margin-bottom: 4px; }
 
-  /* Tab nav */
-  .tab-nav { top: 48px; padding: 4px; gap: 3px; border-radius: 10px; margin-bottom: 24px; }
+  /* Tab nav — l'offset sticky tiene conto della safe area (PWA installata) */
+  .tab-nav { top: calc(58px + var(--safe-top)); padding: 4px; gap: 3px; border-radius: 10px; margin-bottom: 16px; }
   .tab-btn { padding: 9px 6px; font-size: 10px; gap: 4px; border-radius: 7px; }
   .tab-btn .material-symbols-rounded { font-size: 17px; }
 
-  /* Hero */
-  .hero { margin-bottom: 24px; }
-  .hero-title { font-size: 26px; }
-  .hero-lede { font-size: 14px; }
   .freshness { font-size: 10px; padding: 6px 10px; margin-top: 10px; }
 
   /* KPI band: 2 colonne */
@@ -546,30 +548,48 @@ body {
   .latest-stat-val { font-size: 13px; }
 
   /* Content Lab */
-  .lab-grid-3 { grid-template-columns: 1fr; }
+  /* 3 stat riepilogo: restano su una riga a 3 colonne, compatte (prima si
+     impilavano diventando 3 card enormi che mangiavano mezzo schermo). */
+  .lab-grid-3 { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .lab-stat { padding: 10px 9px; }
+  .lab-stat-label { font-size: 8.5px; letter-spacing: 0.03em; margin-bottom: 5px; min-height: 2.6em; }
+  .lab-stat-value { font-size: 17px; }
+  .lab-stat-sub { display: none; }
   .lab-fmt-table { font-size: 11px; }
-  .lab-fmt-table th, .lab-fmt-table td { padding: 7px 5px; }
+  .lab-fmt-table th, .lab-fmt-table td { padding: 7px 4px; }
   .wow-toggle { display: none !important; } /* su mobile nascondo il toggle WoW — troppo stretto (!important: la regola base più sotto nel file altrimenti vince per ordine sorgente) */
-  /* Le 6 colonne (rank/data/formato/titolo/PI/reach) non entrano leggibili sotto 768px:
-     stesso pattern di scroll orizzontale già usato per calendario e heatmap. */
-  #piList { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .lab-pi-row { min-width: 480px; }
+  /* La tabella "media per formato" ha 8 colonne — impossibile leggerle a 375px.
+     Nascondo save/share/comm (già visibili nel donut "Composizione engagement"
+     qui accanto): restano formato · n · reach · views · ER, che entrano senza
+     scroll orizzontale. */
+  .lab-fmt-table th:nth-child(n+6), .lab-fmt-table td:nth-child(n+6) { display: none; }
+
+  /* Performance Index: la riga a 7 colonne (550px, prima scrollava in
+     orizzontale) diventa una scheda a 3 righe che sta nella larghezza:
+       riga 1  rank · data · formato ............... PI
+       riga 2  titolo + barra (piena larghezza)
+       riga 3  reach · views (piccolo, tenue)      */
+  #piList { overflow-x: visible; }
+  .lab-pi-row {
+    display: flex; flex-wrap: wrap; align-items: baseline;
+    min-width: 0; column-gap: 8px; row-gap: 5px;
+  }
+  .lab-pi-row > .post-rank      { order: 1; }
+  .lab-pi-row > .post-date-cell { order: 2; }
+  .lab-pi-row > .lab-fmt-badge  { order: 3; }
+  .lab-pi-row > .lab-pi-val     { order: 4; margin-left: auto; }
+  .lab-pi-row > .lab-pi-bar-wrap { order: 5; flex: 1 1 100%; }
+  .lab-pi-row > .post-metric-cell { order: 6; font-size: 11px; color: var(--ink-mute); }
+  /* il link-titolo è inline: senza display:block l'ellissi non compare
+     (il testo viene comunque ritagliato dal contenitore, ma è più pulito) */
+  .lab-pi-title a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* Heatmap */
-  .heatmap { gap: 3px; }
+  .heatmap { gap: 3px; min-width: 0; }
   .heatmap-colhead { font-size: 8px; padding: 3px 0; }
   .heatmap-rowhead { font-size: 9px; padding-right: 3px; }
   .heatmap-cell { height: 26px; font-size: 9px; }
   .heatmap-cell .hc-pi { font-size: 9px; }
-
-  /* Mappa nicchia */
-  .map-row { grid-template-columns: 110px 1fr 50px; gap: 8px; font-size: 11.5px; }
-  .map-name { font-size: 11.5px; }
-  .map-followers { font-size: 11px; }
-  .map-tier-pill { font-size: 10.5px; padding: 4px 8px; }
-
-  /* Pillar strategia */
-  .pillars-grid { grid-template-columns: 1fr; }
 
   /* Idee contenuto */
   .ideas-grid { grid-template-columns: 1fr; }
@@ -596,6 +616,7 @@ body {
 /* ──────────────────────────────────────────
    RESPONSIVE — mobile piccolo (≤480px)
 ────────────────────────────────────────── */
+/* ---- Responsive: nav/container compattati, brand testuale nascosto ---- */
 @media (max-width: 480px) {
   .container { padding: 14px 10px 32px; }
   .nav-inner { padding: 10px 12px; }
@@ -605,11 +626,6 @@ body {
   .tab-label { display: none; }
   .tab-btn { padding: 9px 10px; flex: 0 0 auto; }
   .tab-nav { justify-content: center; gap: 4px; }
-
-  /* Hero */
-  .hero-title { font-size: 22px; }
-  .hero-lede { font-size: 13px; }
-  .hero-meta { flex-wrap: wrap; gap: 8px; font-size: 11px; }
 
   /* KPI: 1 colonna su schermi molto piccoli */
   .kpi-band { grid-template-columns: 1fr; }
@@ -629,11 +645,6 @@ body {
   .heatmap-colhead { font-size: 7.5px; }
   .heatmap-cell { height: 22px; font-size: 8px; }
   .heatmap-cell .hc-pi { font-size: 8px; }
-
-  /* Mappa nicchia: semplifico */
-  .map-row { grid-template-columns: 95px 1fr 44px; gap: 6px; font-size: 11px; }
-  .map-name { font-size: 11px; }
-  .map-bar-wrap { height: 6px; }
 
   /* Calendario: celle più piccole */
   .cal-day { min-height: 46px; padding: 4px 3px; }
@@ -659,42 +670,14 @@ body {
 /* ──────────────────────────────────────────
    RESPONSIVE — mobile minuscolo (≤360px)
 ────────────────────────────────────────── */
+/* ---- Responsive: schermi molto piccoli (iPhone SE) — kpi e tab compattati ---- */
 @media (max-width: 360px) {
   .container { padding: 10px 8px 28px; }
   .kpi-value { font-size: 28px; }
   .tab-btn .material-symbols-rounded { font-size: 15px; }
   .heatmap { grid-template-columns: 32px repeat(5, 1fr); }
-  .map-row { grid-template-columns: 80px 1fr 40px; }
-  .map-bar-wrap { display: none; } /* nascondo le barre su schermi <360 */
 }
 
-  /* ============ MAPPA NICCHIA ============ */
-  .map-tiers { display: flex; flex-direction: column; gap: 18px; }
-  .map-tier { padding: 14px 0; border-bottom: 1px dashed var(--line); }
-  .map-tier:last-child { border-bottom: none; }
-  .map-tier-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-  .map-tier-pill { font-size: 11.5px; padding: 5px 10px; border-radius: 4px; font-weight: 700; letter-spacing: 0.04em; }
-  .map-tier-pill.tier-1 { background: rgba(239,90,90,0.15); color: #ef5a5a; }
-  .map-tier-pill.tier-2 { background: rgba(255,140,30,0.15); color: var(--accent); }
-  .map-tier-pill.tier-3 { background: rgba(255,200,80,0.15); color: #ffc850; }
-  .map-tier-pill.tier-4 { background: rgba(90,174,240,0.15); color: var(--info); }
-  .map-tier-pill.tier-5 { background: rgba(54,201,118,0.15); color: var(--pos); }
-  .map-tier-range { font-size: 12px; color: var(--ink-mute); margin-left: auto; font-family: var(--font-mono); }
-  .map-rows { display: flex; flex-direction: column; gap: 6px; }
-  .map-row { display: grid; grid-template-columns: 200px 1fr 70px; gap: 14px; align-items: center; padding: 6px 0; font-size: 13.5px; }
-  .map-name { color: var(--ink-soft); font-size: 13.5px; }
-  .map-bar-wrap { height: 8px; background: var(--bg-elev-2); border-radius: 100px; overflow: hidden; }
-  .map-bar { height: 100%; border-radius: 100px; }
-  .map-bar.tier-1 { background: #ef5a5a; }
-  .map-bar.tier-2 { background: var(--accent); }
-  .map-bar.tier-3 { background: #ffc850; }
-  .map-bar.tier-4 { background: var(--info); }
-  .map-bar.tier-5 { background: var(--pos); }
-  .map-bar.tier-you { background: linear-gradient(90deg, var(--accent), var(--accent-bright)); box-shadow: 0 0 12px rgba(255,140,30,0.5); }
-  .map-followers { text-align: right; font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .map-row.you-row { background: var(--accent-soft); padding: 10px 12px; margin: 6px -12px; border-radius: 8px; border: 1px solid rgba(255,140,30,0.3); }
-  .map-row.you-row .map-name { color: var(--accent-bright); font-weight: 700; font-size: 14px; }
-  .map-row.you-row .map-followers { color: var(--accent); }
   .section-note { margin-top: 16px; padding: 12px 14px; background: var(--bg-elev-2); border-left: 2px solid var(--info); border-radius: 0 6px 6px 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.55; }
   .section-note strong { color: var(--ink); }
 
@@ -743,7 +726,7 @@ body {
   /* ============ DAILY ACTION PANEL ============ */
   .daily-action {
     background: linear-gradient(135deg, rgba(255,140,30,0.08) 0%, rgba(255,165,60,0.04) 100%);
-    border: 1px solid rgba(255,140,30,0.25);
+    border: 1px solid rgba(255,140,30,0.18);
     border-radius: 12px; padding: 22px 26px;
     margin-bottom: 24px; position: relative; overflow: hidden;
   }
@@ -851,6 +834,9 @@ body {
     font-size: 10.5px;
   }
   .cal-day.weekend-day { background: rgba(255,255,255,0.01); }
+  /* Etichetta giorno settimana per-cella: nascosta nel grid da desktop (la
+     settimana è già in cima, in .cal-dow), usata solo dalla vista agenda mobile. */
+  .cal-day-dow { display: none; }
   .cal-post {
     font-size: 9.5px; padding: 3px 5px; border-radius: 4px;
     font-family: var(--font-mono); font-weight: 600; line-height: 1.2;
@@ -860,6 +846,7 @@ body {
   .cal-post.IMAGE { background: rgba(255,140,30,0.18); color: var(--accent-bright); }
   .cal-post.CAROUSEL_ALBUM { background: rgba(90,174,240,0.18); color: var(--info); }
   .cal-post.REELS { background: rgba(54,201,118,0.18); color: var(--pos); }
+  .cal-post.STORY { background: rgba(180,120,240,0.18); color: #c9a0f5; }
   .cal-post.planned { opacity: 0.75; border: 1px dashed currentColor; }
   .cal-post.planned.IMAGE { background: rgba(255,140,30,0.08); }
   .cal-post.planned.CAROUSEL_ALBUM { background: rgba(90,174,240,0.08); }
@@ -968,6 +955,7 @@ body {
   .cal-detail-caption { font-size: 12.5px; color: var(--ink-soft); line-height: 1.5; max-height: 100px; overflow-y: auto; }
   .cal-detail-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
+  /* ---- Responsive: calendario, celle giorno più basse ---- */
   @media (max-width: 768px) {
     .cal-day { min-height: 60px; padding: 5px; }
     .cal-post { font-size: 8.5px; }
@@ -995,16 +983,21 @@ body {
   .tab-btn:hover { color: var(--ink); background: var(--bg-elev-2); }
   .tab-btn.active {
     background: var(--accent); color: var(--bg);
-    box-shadow: 0 2px 8px rgba(255,140,30,0.35);
+    box-shadow: 0 2px 6px rgba(255,140,30,0.22);
   }
   .tab-btn .material-symbols-rounded { font-size: 16px; }
   section[data-tab] { display: none; }
   section[data-tab].tab-active { display: block; }
   /* Daily action e glossari non hanno data-tab, sempre visibili */
+  /* ---- Responsive: tab nav, solo icone senza etichetta testuale ---- */
   @media (max-width: 640px) {
     .tab-btn span.tab-label { display: none; }
-    .tab-btn { padding: 10px; }
-    .tab-nav { top: 48px; }
+    /* Padding orizzontale ridotto rispetto al 10px uniforme di prima: con 8 tab
+       icon-only in fila, 10px per lato non ci stava (~26px di overflow reale,
+       costringeva la barra a scorrere lateralmente). L'altezza del tocco resta
+       comunque ≥44px per via della regola touch-target qui sotto. */
+    .tab-btn { padding: 10px 6px; }
+    .tab-nav { top: calc(58px + var(--safe-top)); gap: 3px; }
   }
 
   /* ============ CALENDARIO MENSILE ============ */
@@ -1081,6 +1074,9 @@ body {
   .cal-post.pub.CAROUSEL_ALBUM { background: #0d2d4a; color: #7ec8f0; }
   /* Reel: verde */
   .cal-post.pub.REELS          { background: #0d3020; color: #6ee0a0; }
+  /* Storia: viola */
+  .cal-post.pub.STORY          { background: #2a1a40; color: #c9a0f5; }
+  .cal-post.plan.STORY         { outline: 2px dashed #7a4aaa; color: #c9a0f5; }
   /* ── YouTube ── */
   /* Video + Short: rosso */
   .cal-post.pub.VIDEO          { background: #3d1212; color: #f08080; }
@@ -1162,6 +1158,7 @@ body {
   .cal-detail-badge.IMAGE { background: rgba(255,140,30,0.2); color: #ffb060; }
   .cal-detail-badge.CAROUSEL_ALBUM { background: rgba(90,174,240,0.2); color: #7bc8f8; }
   .cal-detail-badge.REELS { background: rgba(54,201,118,0.2); color: #5fe8a8; }
+  .cal-detail-badge.STORY { background: rgba(180,120,240,0.2); color: #c9a0f5; }
   .cal-detail-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.35; }
   .cal-detail-meta { font-family: var(--font-mono); font-size: 11px; color: var(--ink-mute); display: flex; gap: 14px; flex-wrap: wrap; }
   .cal-detail-caption { font-size: 12px; color: var(--ink-soft); line-height: 1.5; max-height: 90px; overflow-y: auto; white-space: pre-line; }
@@ -1194,6 +1191,7 @@ body {
   .trend-tag.format { background: rgba(54,201,118,0.15); color: var(--pos); }
   .trend-body { font-size: 12.5px; color: var(--ink-soft); line-height: 1.5; }
   .trend-body strong { color: var(--ink); font-weight: 600; }
+  /* ---- Responsive: trends grid a colonna singola ---- */
   @media (max-width: 768px) { .trends-grid { grid-template-columns: 1fr; } }
 
 
@@ -1221,6 +1219,7 @@ body {
 
   /* ============ ONBOARDING BANNER ============ */
   #onboardingBanner code { color: var(--ink); }
+  /* ---- Responsive: onboarding banner a colonna singola ---- */
   @media (max-width: 640px) {
     #onboardingBanner { padding: 16px 14px; }
     #onboardingBanner > div:last-child {
@@ -1236,6 +1235,7 @@ body {
      MOBILE OVERRIDES — fix completo per uso da telefono
      Touch target ≥44px, no zoom iOS, modal scrollabili, no overflow
      ============================================================ */
+  /* ---- Responsive: touch target >=44px su tutti i bottoni interattivi ---- */
   @media (max-width: 768px) {
     /* === TOUCH TARGETS: tutti i bottoni interattivi ≥44px === */
     .cal-btn, .nav-btn, .btn-primary, .tab-btn, .cal-filter,
@@ -1273,7 +1273,7 @@ body {
     .modal-bg, .cal-modal-bg, .cal-detail-bg {
       padding: 12px !important;
       align-items: flex-start !important;
-      padding-top: max(12px, env(safe-area-inset-top)) !important;
+      padding-top: max(12px, var(--safe-top)) !important;
     }
     .modal, .cal-modal, .cal-detail {
       max-width: 100% !important;
@@ -1303,16 +1303,9 @@ body {
     #gcalStatus { text-align: left; font-size: 12.5px !important; line-height: 1.5; }
     #gcalLoginBtn, #gcalLogoutBtn { width: 100% !important; justify-content: center !important; }
     
-    /* === MAPPA NICCHIA: grid responsive === */
-    .map-row {
-      grid-template-columns: 110px 1fr 50px !important;
-      gap: 8px !important;
-      font-size: 11.5px !important;
-    }
-    
-    /* === HEATMAP: scroll touch === */
-    .heatmap-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .heatmap { min-width: 380px; }
+    /* === HEATMAP: celle fluide, nessuno scroll orizzontale === */
+    .heatmap-wrap { overflow-x: visible; }
+    .heatmap { min-width: 0; }
     
     /* === CALENDARIO: filter bar wrap === */
     .cal-filter-bar { 
@@ -1369,6 +1362,7 @@ body {
     .container { max-width: 100% !important; }
   }
   
+  /* ---- Responsive: onboarding banner XS ---- */
   @media (max-width: 480px) {
     /* Versione XS */
     #step1Card, #step2Card { padding: 12px !important; }
@@ -1380,25 +1374,22 @@ body {
     /* KPI band 1 colonna su XS */
     .kpi-band { grid-template-columns: 1fr !important; gap: 10px !important; }
     .kpi { padding: 14px !important; }
-    
-    /* Hero meta: stack */
-    .hero-meta { flex-direction: column !important; align-items: flex-start !important; gap: 6px !important; }
-    
+
     /* Tab nav: testo nascosto */
     .tab-label { display: none !important; }
     .tab-btn { min-width: 44px; padding: 11px 12px !important; }
-    
-    /* Mappa nicchia ulteriore riduzione */
-    .map-row { 
-      grid-template-columns: 90px 1fr 44px !important;
-      font-size: 11px !important;
-    }
+    /* 8 tab da 44px min-width (target di tocco) non entrano tutte in una riga
+       sotto i 480px: passo a una griglia 4×2 invece di farle scorrere
+       lateralmente (era .tab-nav overflow-x:auto — unico punto rimasto con
+       scroll orizzontale). Grid invece di flex-wrap: righe regolari, nessuna
+       tab superstite che si allarga a coprire l'intera riga. */
+    .tab-nav { display: grid; grid-template-columns: repeat(4, 1fr); overflow-x: visible; }
     
     /* Modal: full screen su mobile ≤480px */
     .modal-bg, .cal-modal-bg, .cal-detail-bg {
       padding: 0 !important;
       align-items: flex-start !important;
-      padding-top: env(safe-area-inset-top) !important;
+      padding-top: var(--safe-top) !important;
     }
     .modal, .cal-modal, .cal-detail {
       max-width: 100% !important;
@@ -1419,10 +1410,9 @@ body {
     .cal-tone-btn { font-size: 11px !important; padding: 5px 8px !important; }
   }
   
+  /* ---- Responsive: iPhone SE / schermi molto piccoli ---- */
   @media (max-width: 360px) {
-    /* iPhone SE / molto piccoli */
     .container { padding: 16px 10px !important; }
-    .hero-eyebrow, .hero-meta { font-size: 10.5px !important; }
     .kpi-value { font-size: 28px !important; }
     .cal-day { min-height: 50px; padding: 4px !important; }
     .cal-day-num { font-size: 10px !important; }
@@ -1430,61 +1420,10 @@ body {
   }
 
 
-  /* === HERO HEADER MOBILE === */
-  @media (max-width: 768px) {
-    .hero {
-      flex-direction: column !important;
-      align-items: stretch !important;
-      gap: 14px !important;
-      padding: 18px 14px !important;
-    }
-    .hero-left {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 12px;
-    }
-    .hero-logo {
-      width: 44px !important;
-      height: 44px !important;
-    }
-    .hero-title-wrap { min-width: 0; }
-    .hero-title {
-      font-size: 17px !important;
-      line-height: 1.25 !important;
-    }
-    .hero-eyebrow {
-      font-size: 10px !important;
-    }
-    .hero-actions {
-      flex-direction: column !important;
-      align-items: stretch !important;
-      gap: 8px !important;
-      width: 100%;
-    }
-    .hero-actions .status-badge,
-    .hero-actions > div,
-    .hero-actions > button {
-      width: 100% !important;
-      justify-content: flex-start !important;
-      font-size: 12px !important;
-      text-align: left;
-    }
-    .status-badge {
-      padding: 9px 12px !important;
-      line-height: 1.4;
-      white-space: normal !important;
-      word-break: break-word;
-    }
-  }
-  @media (max-width: 480px) {
-    .hero-title { font-size: 16px !important; }
-    .hero-eyebrow { font-size: 9.5px !important; letter-spacing: 0.05em !important; }
-  }
-
-
   /* === NAVBAR & HERO MOBILE === */
+  /* ---- Responsive: nav bar, padding ridotto ---- */
   @media (max-width: 768px) {
-    .nav { padding: 0 !important; }
+    .nav { padding: 0 !important; padding-top: var(--safe-top) !important; }
     .nav-inner {
       padding: 10px 14px !important;
       gap: 10px !important;
@@ -1514,18 +1453,9 @@ body {
       gap: 4px !important;
     }
     .nav-btn .material-symbols-rounded { font-size: 16px; }
-
-    /* Hero meta: stack verticale */
-    .hero { padding: 16px 14px !important; margin-bottom: 24px !important; }
-    .hero-meta {
-      flex-direction: column !important;
-      align-items: flex-start !important;
-      gap: 6px !important;
-      font-size: 12px !important;
-    }
-    .hero-meta span { gap: 6px !important; }
     #navPeriodContainer { display: none !important; }
   }
+  /* ---- Responsive: nav XS, brand-tag nascosto ---- */
   @media (max-width: 480px) {
     /* Su iPhone piccolo, nascondo il brand-tag */
     .brand-tag { display: none !important; }
@@ -1773,6 +1703,81 @@ body {
   animation: spin 1.2s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ============ PULL-TO-REFRESH (PWA mobile) ============ */
+#ptr-indicator {
+  position: fixed; left: 50%; top: calc(var(--safe-top) - 44px);
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--bg-elev); border: 1px solid var(--line-strong);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--ink-mute); box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  transform: translateX(-50%);
+  opacity: 0; pointer-events: none; z-index: 200;
+  transition: opacity 0.18s ease;
+}
+#ptr-indicator.ptr-visible { opacity: 1; }
+#ptr-indicator.ptr-ready { color: var(--accent); border-color: var(--accent); }
+#ptr-indicator .material-symbols-rounded { font-size: 19px; transition: transform 0.15s ease; }
+#ptr-indicator.ptr-ready .material-symbols-rounded { transform: rotate(180deg); }
+#ptr-indicator.ptr-spinning { color: var(--accent); border-color: var(--accent); opacity: 1; }
+#ptr-indicator.ptr-spinning .material-symbols-rounded { animation: spin 0.7s linear infinite; transform: none; }
+
+/* ============ TOAST (notifiche non bloccanti) ============ */
+#toast-host {
+  position: fixed; left: 0; right: 0;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 3000; display: flex; flex-direction: column; align-items: center;
+  gap: 8px; padding: 0 14px; pointer-events: none;
+}
+.toast {
+  pointer-events: auto; max-width: 460px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 15px; border-radius: 10px;
+  background: var(--bg-elev); border: 1px solid var(--line-strong);
+  color: var(--ink); font-size: 13px; font-family: var(--font-body); line-height: 1.35;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  /* animazione all'inserimento: non dipende da requestAnimationFrame (che è
+     in pausa quando la tab non è in primo piano) */
+  animation: toastIn 0.24s ease both;
+}
+@keyframes toastIn { from { transform: translateY(18px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.toast.toast-out { animation: toastOut 0.22s ease forwards; }
+@keyframes toastOut { to { transform: translateY(12px); opacity: 0; } }
+.toast .material-symbols-rounded { font-size: 19px; flex-shrink: 0; }
+.toast-ok    { border-color: rgba(54,201,118,0.4); }
+.toast-ok    .material-symbols-rounded { color: var(--pos); }
+.toast-error { border-color: rgba(239,90,90,0.45); }
+.toast-error .material-symbols-rounded { color: var(--neg); }
+.toast-warn  { border-color: rgba(255,165,60,0.4); }
+.toast-warn  .material-symbols-rounded { color: var(--accent-bright); }
+.toast-info  .material-symbols-rounded { color: var(--info); }
+/* toast con azione al tap (es. "ricarica"): bordo accento + affordance */
+.toast-action { border-color: var(--accent); cursor: pointer; }
+.toast-action::after {
+  content: 'chevron_right'; font-family: 'Material Symbols Rounded';
+  font-size: 18px; color: var(--accent); margin-left: auto; flex-shrink: 0;
+}
+
+/* lampo tenue sul badge stato quando un refresh in background aggiorna i dati */
+@keyframes dataFlash {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(54,201,118,0); }
+  30%      { box-shadow: 0 0 0 4px rgba(54,201,118,0.35); }
+}
+.data-flash { animation: dataFlash 1.4s ease; }
+
+/* pillola "sei offline" — fissa in basso, sopra i toast */
+#offline-pill {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  z-index: 2900; display: flex; align-items: center; gap: 6px;
+  padding: 7px 13px; border-radius: 100px;
+  background: var(--bg-elev); color: var(--neg);
+  border: 1px solid rgba(239,90,90,0.5);
+  font-family: var(--font-mono); font-size: 11.5px; font-weight: 600;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  animation: toastIn 0.24s ease both;
+}
+#offline-pill .material-symbols-rounded { font-size: 15px; }
 #loadingTitle {
   font-size: 16px; font-weight: 700; color: var(--ink);
   font-family: var(--font-display);
@@ -1822,18 +1827,22 @@ body {
 .conv-bar { height: 100%; border-radius: 4px; transition: width 0.4s; }
 .conv-eff { font-family: var(--font-mono); font-size: 13px; font-weight: 700; text-align: right; }
 .conv-detail { font-family: var(--font-mono); font-size: 10px; color: var(--ink-mute); white-space: nowrap; }
+/* ---- Responsive: conversione reach->follower, colonne ridotte ---- */
 @media (max-width: 640px) {
   .conv-kpis { grid-template-columns: 1fr; }
   .conv-row { grid-template-columns: 48px 1fr 44px; }
   .conv-npost, .conv-detail { display: none; }
 }
 
+/* ---- Responsive: nav status nascosto sotto 1200px ---- */
 @media (max-width: 1200px) {
   #navStatus { display: none !important; }
 }
+/* ---- Responsive: selettore periodo nav nascosto sotto 992px ---- */
 @media (max-width: 992px) {
   #navPeriodContainer { display: none !important; }
 }
+/* ---- Responsive: indicatore freshness e bottoni refresh compattati ---- */
 @media (max-width: 768px) {
   #freshnessText { display: none !important; }
   #freshness { padding: 8px !important; border-radius: 50% !important; width: 28px; height: 28px; justify-content: center; }
@@ -1864,427 +1873,85 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
+/* ---- Responsive: nav e calendario, layout mobile generale ---- */
 @media (max-width: 768px) {
-  .nav-inner { flex-direction: column; padding: 12px 16px; gap: 12px; }
-  .nav-cluster { width: 100%; justify-content: space-between; }
-  .container { padding: 20px 16px 40px; }
-  .cal-grid { min-width: 640px; } /* Mantiene il calendario leggibile a 7 colonne su mobile */
+  /* App-bar mobile su una sola riga: logo a sinistra, controlli a destra.
+     Prima la barra andava in colonna (logo centrato da solo su una riga,
+     controlli sparsi su quella sotto) — sembrava vuota e sconnessa. */
+  .nav-inner { flex-direction: row; align-items: center; justify-content: space-between; padding: 10px 14px; gap: 10px; }
+  .nav-cluster { width: auto; justify-content: flex-end; flex-wrap: nowrap; gap: 6px; flex-shrink: 0; }
+  .nav-group { gap: 6px; }
+  .nav-divider { display: none; }
+  /* Safe area: sotto (home indicator) e ai lati (notch in orizzontale) quando
+     la PWA è installata; su browser normale gli env() valgono 0. */
+  .container {
+    padding: 20px calc(16px + env(safe-area-inset-right, 0px))
+             calc(40px + env(safe-area-inset-bottom, 0px))
+             calc(16px + env(safe-area-inset-left, 0px));
+  }
+  .nav-inner {
+    padding-left: calc(14px + env(safe-area-inset-left, 0px));
+    padding-right: calc(14px + env(safe-area-inset-right, 0px));
+  }
+  /* Intestazione di sezione: su mobile i tre blocchi (titolo · pulsante ·
+     "LIVE") sulla stessa riga si accavallavano — li impilo. */
+  .section-head { flex-direction: column; align-items: stretch; gap: 6px; }
+  .section-head .cal-btn, .section-head > a { align-self: flex-start; }
   .cal-nav { flex-direction: column; align-items: stretch; gap: 10px; }
   .cal-nav-btns { justify-content: space-between; width: 100%; }
-  .cal-filter-bar { overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+  /* Niente più scroll orizzontale sui filtri: vanno a capo (era overflow-x:auto). */
+  .cal-filter-bar { flex-wrap: wrap; padding-bottom: 0; }
   .top-cols { grid-template-columns: minmax(0, 1fr); }
   .panel-grid.two-col, .panel-grid.equal, .panel-grid.three-col { grid-template-columns: minmax(0, 1fr); }
   .layout-header-actions { flex-wrap: wrap; gap: 8px; }
   .layout-header-actions button { flex: 1; text-align: center; justify-content: center; }
-  .cal-filters { flex-wrap: wrap; }
   .cal-filter { flex: 1; justify-content: center; }
-  .tabs { flex-wrap: wrap; overflow-x: auto; white-space: nowrap; justify-content: flex-start; }
-}
-@media (max-width: 600px) {
+
   .queue-row { flex-wrap: wrap; gap: 8px; padding: 12px; }
   .queue-main { width: 100%; }
+
+  /* Calendario editoriale sotto tablet: la griglia a 7 colonne costringerebbe
+     a scorrere in orizzontale in continuo — qui la trasformiamo in un'agenda
+     verticale, una riga per giorno, così l'unico scorrimento resta quello
+     verticale della pagina. Soglia allineata alle altre regole mobile (768px):
+     prima si fermava a 600px, lasciando una fascia di schermi (600-767px)
+     che ricadeva ancora nella griglia larga 640px e scrollava lateralmente. */
+  .cal-scroll-container { overflow-x: visible; }
+  .cal-grid { min-width: 0; grid-template-columns: 1fr; gap: 8px; }
+  .cal-dow { display: none; } /* la settimana ora è ripetuta per riga, vedi .cal-day-dow */
+  .cal-day.other-month { display: none; } /* celle di riempimento inutili in verticale */
+  .cal-day {
+    min-height: auto; flex-direction: row; flex-wrap: wrap;
+    align-items: center; gap: 6px 10px; padding: 12px 14px;
+  }
+  .cal-day-num {
+    display: inline-flex; align-items: center; gap: 8px; margin-bottom: 0;
+    font-size: 15px; flex-shrink: 0;
+  }
+  .cal-day.today .cal-day-num { width: auto; height: auto; padding: 3px 9px; border-radius: 6px; }
+  .cal-day-dow {
+    display: inline; font-family: var(--font-mono); font-size: 10px;
+    color: var(--ink-mute); text-transform: uppercase; font-weight: 600;
+  }
+  /* Nell'agenda verticale ogni post sta su una riga a piena larghezza; senza
+     tetto alla larghezza un titolo lungo spingeva la riga oltre lo schermo
+     (niente scroll di pagina per via di overflow-x:hidden sul body, ma il
+     testo veniva comunque tagliato a destra). display:flex + max-width:100% +
+     min-width:0 lasciano che l'ellissi di .cp-lbl faccia il suo lavoro.
+     display:flex qui annulla anche la vecchia regola "solo il primo post per
+     cella" (display:none sugli altri) pensata per la griglia mensile stretta:
+     nell'agenda servono TUTTI i post del giorno, visibili e incolonnati. */
+  .cal-post,
+  .cal-post:first-of-type { display: flex; font-size: 11.5px; padding: 5px 9px; max-width: 100%; min-width: 0; flex-basis: 100%; }
+  .cal-plus {
+    position: static; margin-top: 0; margin-left: auto;
+    width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+    opacity: 0.5; /* niente hover sul touch: resta sempre leggermente visibile */
+  }
 }
 
-/* ── INTELLIGENCE CHAT ASSISTANT STYLES (Bynor Style) ── */
-.intel-prompter-page {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 64px 20px 80px;
-  max-width: 720px;
-  margin: 0 auto;
-  text-align: center;
-}
-.prompter-hero {
-  margin-bottom: 32px;
-}
-.prompter-hero-icon {
-  animation: floatUp 6s ease-in-out infinite;
-  display: inline-block;
-}
-@keyframes floatUp {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
-.prompter-hero-title {
-  font-family: var(--font-display);
-  font-size: 32px;
-  font-weight: 800;
-  color: var(--ink);
-  letter-spacing: -0.03em;
-  margin: 0 0 10px;
-}
-.prompter-hero-subtitle {
-  font-size: 14.5px;
-  color: var(--ink-soft);
-  line-height: 1.55;
-  margin: 0;
-  max-width: 500px;
-}
-.prompter-box {
-  width: 100%;
-}
-.prompter-field {
-  display: flex;
-  align-items: center;
-  background: var(--bg-elev-2);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 8px 8px 8px 16px;
-  box-shadow: 0 20px 48px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.03);
-  transition: all 0.2s ease;
-}
-.prompter-field:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(255,94,94,0.15), 0 20px 48px rgba(0,0,0,0.4);
-}
-.prompter-field input[type="text"] {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: none;
-  font-size: 14.5px;
-  color: var(--ink);
-  padding: 8px 0;
-}
-.prompter-field input[type="text"]::placeholder {
-  color: var(--ink-mute);
-}
-.prompter-send-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: all 0.2s;
-  flex-shrink: 0;
-}
-.prompter-send-btn:hover {
-  background: var(--accent-bright);
-  transform: scale(1.04);
-}
-.prompter-send-btn:active {
-  transform: scale(0.96);
-}
-.prompter-suggest {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  flex-wrap: wrap;
-  margin-top: 18px;
-}
-.prompter-chip {
-  background: var(--bg-elev-3);
-  border: 1px solid var(--line);
-  color: var(--ink-soft);
-  border-radius: 100px;
-  padding: 6px 14px;
-  font-size: 12px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.prompter-chip:hover {
-  background: var(--bg-elev-2);
-  border-color: var(--line-strong);
-  color: var(--ink);
-  transform: translateY(-1px);
-}
-
-/* FULLSCREEN CHAT OVERLAY */
-.chat-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 2147483000;
-  background: #09090b;
-  display: flex;
-  flex-direction: column;
-  visibility: hidden;
-  pointer-events: none;
-  opacity: 0;
-  transform: scale(0.96) translateY(12px);
-  filter: blur(8px);
-  transform-origin: 50% 85%;
-  transition: opacity 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.28s ease, visibility 0s linear 0.32s;
-}
-.chat-overlay.is-open {
-  visibility: visible;
-  pointer-events: auto;
-  opacity: 1;
-  transform: scale(1) translateY(0);
-  filter: blur(0);
-  transition-delay: 0s;
-}
-.chat-overlay-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 24px;
-  border-bottom: 1px solid var(--line);
-  background: #111115;
-}
-.chat-overlay-logo {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
-  display: grid;
-  place-items: center;
-}
-.chat-overlay-t {
-  font-weight: 700;
-  font-size: 14.5px;
-  color: var(--ink);
-}
-.chat-overlay-s {
-  font-size: 11.5px;
-  color: var(--ink-mute);
-}
-.chat-overlay-close {
-  margin-left: auto;
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
-  background: var(--bg-elev-3);
-  color: var(--ink-soft);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.chat-overlay-close:hover {
-  border-color: var(--line-strong);
-  color: var(--ink);
-  background: var(--bg-elev-2);
-}
-.chat-overlay-thread {
-  flex: 1;
-  overflow-y: auto;
-  padding: 32px 24px;
-  background: #0c0c0f;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-.chat-overlay-thread::-webkit-scrollbar {
-  width: 6px;
-}
-.chat-overlay-thread::-webkit-scrollbar-track {
-  background: transparent;
-}
-.chat-overlay-thread::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
-  border-radius: 3px;
-}
-.chat-overlay-foot {
-  background: #111115;
-  border-top: 1px solid var(--line);
-  padding: 14px 24px 20px;
-}
-.chat-overlay-bar2 {
-  max-width: 760px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  background: var(--bg-elev-2);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 6px 6px 6px 14px;
-  transition: all 0.2s;
-}
-.chat-overlay-bar2:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(255,94,94,0.1);
-}
-.chat-overlay-bar2 input[type="text"] {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: none;
-  font-size: 13.5px;
-  color: var(--ink);
-  padding: 8px 0;
-}
-.chat-overlay-bar2 input[type="text"]::placeholder {
-  color: var(--ink-mute);
-}
-.chat-overlay-send {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: all 0.2s;
-  flex-shrink: 0;
-}
-.chat-overlay-send:hover {
-  background: var(--accent-bright);
-}
-.chat-overlay-note {
-  max-width: 760px;
-  margin: 8px auto 0;
-  text-align: center;
-  font-size: 11.5px;
-  color: var(--ink-mute);
-}
-
-/* Chat bubble overrides for overlay */
-.chat-msg {
-  max-width: 75%;
-  padding: 14px 18px;
-  border-radius: 16px;
-  font-size: 13.5px;
-  line-height: 1.55;
-  word-wrap: break-word;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
-}
-.chat-msg.system {
-  background: rgba(255,140,30,0.06);
-  border: 1px solid rgba(255,140,30,0.15);
-  color: var(--ink-soft);
-  max-width: 90%;
-  align-self: center;
-  text-align: center;
-  border-radius: 12px;
-}
-.chat-msg.user {
-  background: var(--accent);
-  color: #fff;
-  align-self: flex-end;
-  border-bottom-right-radius: 4px;
-}
-.chat-msg.assistant {
-  background: var(--bg-elev-2);
-  border: 1px solid var(--line);
-  color: var(--ink);
-  align-self: flex-start;
-  border-bottom-left-radius: 4px;
-  max-width: 90%;
-  width: 100%;
-}
-.chat-msg.error {
-  background: rgba(255,94,94,0.06);
-  border: 1px solid rgba(255,94,94,0.15);
-  color: #ff5e5e;
-  align-self: flex-start;
-}
-.chat-msg.loading {
-  display: flex;
-  align-items: center;
-  color: var(--ink-mute);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  border-radius: 12px;
-  background: transparent;
-  box-shadow: none;
-  border: none;
-}
-
-/* premium document formatting style (Bynor Doc) */
-.bn-doc {
-  text-align: left;
-}
-.bn-doc-title {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 17px;
-  color: var(--accent-bright);
-  margin-bottom: 6px;
-}
-.bn-doc-h {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 14px;
-  color: var(--ink);
-  margin: 18px 0 6px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 4px;
-}
-.bn-doc-p {
-  margin: 8px 0;
-  color: var(--ink-mid);
-  font-size: 13px;
-  line-height: 1.55;
-}
-.bn-doc-ul {
-  margin: 8px 0;
-  padding-left: 20px;
-  list-style: none;
-}
-.bn-doc-ul li {
-  position: relative;
-  margin-bottom: 6px;
-  color: var(--ink-mid);
-}
-.bn-doc-ul li::before {
-  content: "•";
-  position: absolute;
-  left: -14px;
-  color: var(--accent);
-  font-weight: 800;
-}
-.bn-doc-table-wrap {
-  margin: 12px 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--bg-elev-3);
-}
-.bn-doc-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-.bn-doc-table th {
-  background: var(--bg-elev-2);
-  color: var(--ink-soft);
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-}
-.bn-doc-table td {
-  padding: 8px 12px;
-  color: var(--ink);
-  border-bottom: 1px solid var(--line);
-}
-.bn-doc-table tr:last-child td {
-  border-bottom: none;
-}
-
-/* typing indicators style */
-.cbot-typing {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px 8px;
-}
-.cbot-typing span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  opacity: 0.3;
-  animation: bnBlink 1.2s infinite both;
-}
-.cbot-typing span:nth-child(2) { animation-delay: .2s; }
-.cbot-typing span:nth-child(3) { animation-delay: .4s; }
-@keyframes bnBlink { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+/* (Rimossi ~400 righe di CSS morto: chat assistant / prompter / bn-doc —
+   feature non piu presenti nell HTML.) */
 
 /* ── IDEA CARD EXPANSION STYLES ── */
 .idea-script-box {
@@ -2333,6 +2000,7 @@ body {
     width: 95% !important;
   }
 }
+/* ---- Responsive: modal calendario come bottom sheet su mobile ---- */
 @media (max-width: 768px) {
   .cal-modal-bg {
     padding: 10px !important;
@@ -2382,223 +2050,6 @@ body {
   box-shadow: 0 0 0 2px rgba(255, 140, 30, 0.1);
 }
 
-/* ==========================================================================
-   CAROUSEL SLIDE GENERATOR OVERLAY STYLES
-   ========================================================================== */
-.slide-gen-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(10, 10, 12, 0.92);
-  backdrop-filter: blur(12px);
-  z-index: 10000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  animation: sgFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes sgFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.slide-gen-container {
-  width: 100%;
-  max-width: 1200px;
-  height: 90vh;
-  max-height: 820px;
-  background: #141416;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  animation: sgContainerSlideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes sgContainerSlideIn {
-  from { transform: scale(0.96) translateY(20px); }
-  to { transform: scale(1) translateY(0); }
-}
-
-.slide-gen-header {
-  padding: 16px 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: #19191c;
-}
-
-.sg-title-group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.slide-gen-layout {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 380px 1fr;
-  height: calc(100% - 130px);
-  overflow: hidden;
-}
-
-/* SIDEBAR */
-.slide-gen-sidebar {
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
-  background: #161619;
-  display: flex;
-  flex-direction: column;
-  padding: 18px;
-  height: 100%;
-  overflow: hidden;
-}
-
-.sg-sidebar-section {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Slide Cards List */
-.sg-slide-list::-webkit-scrollbar {
-  height: 4px;
-}
-.sg-slide-list::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 10px;
-}
-
-.sg-slide-card {
-  flex: 0 0 74px;
-  width: 74px;
-  height: 74px;
-  border-radius: 8px;
-  background: #101012;
-  border: 2px solid rgba(255, 255, 255, 0.06);
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--ink-soft);
-  position: relative;
-  transition: all 0.2s ease;
-  overflow: hidden;
-}
-
-.sg-slide-card:hover {
-  border-color: rgba(255, 107, 0, 0.4);
-}
-
-.sg-slide-card.active {
-  border-color: var(--accent);
-  background: rgba(255, 107, 0, 0.06);
-  color: var(--accent);
-  font-weight: 700;
-}
-
-.sg-slide-card-layout {
-  font-size: 9px;
-  color: var(--ink-mute);
-  margin-top: 4px;
-  text-transform: uppercase;
-}
-
-/* PREVIEW AREA */
-.slide-gen-preview-area {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: #0f0f11;
-  position: relative;
-  overflow: hidden;
-}
-
-/* Glowing ambient effect */
-.slide-gen-preview-area::before {
-  content: "";
-  position: absolute;
-  width: 450px;
-  height: 450px;
-  background: radial-gradient(circle, rgba(255, 107, 0, 0.04) 0%, rgba(255, 107, 0, 0) 70%);
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.sg-canvas-wrap {
-  width: 100%;
-  max-width: 440px;
-  aspect-ratio: 1;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  background: #131313;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-#sgCanvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.sg-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
-  transition: all 0.2s ease;
-  cursor: pointer;
-}
-
-.sg-dot.active {
-  background: var(--accent);
-  transform: scale(1.3);
-}
-
-/* FOOTER */
-.slide-gen-footer {
-  padding: 16px 24px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: #19191c;
-}
-
-/* Responsive Overrides */
-@media (max-width: 900px) {
-  .slide-gen-layout {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr auto;
-    overflow-y: auto;
-  }
-  .slide-gen-sidebar {
-    height: auto;
-    border-right: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-    order: 2;
-  }
-  .slide-gen-preview-area {
-    order: 1;
-    padding: 16px;
-  }
-  .sg-canvas-wrap {
-    max-width: 320px;
-  }
 /* Channel Chips Competitor Tracker */
 .ch-chip {
   transition: all 0.15s ease;
@@ -2616,3 +2067,19 @@ body {
 
 
 
+
+/* Finestra password (Profit, Aste, ecc.): su telefono resta una scheda compatta
+   invece di occupare tutto lo schermo come l'editor dei post. */
+@media (max-width: 480px) {
+  #publishSecretModal.cal-modal-bg { padding: 16px !important; align-items: center !important; }
+  #publishSecretModal .cal-modal { height: auto !important; max-height: 90dvh !important; border-radius: 16px !important; }
+}
+
+/* KPI per singolo post su telefono: restano data, contenuto, follower e visite
+   (sovrascrive la regola che nasconde le colonne dalla sesta in .lab-fmt-table). */
+@media (max-width: 700px) {
+  .lab-fmt-table.post-kpi-table th:nth-child(n+6), .lab-fmt-table.post-kpi-table td:nth-child(n+6) { display: table-cell; }
+  .lab-fmt-table.post-kpi-table th:nth-child(2), .lab-fmt-table.post-kpi-table td:nth-child(2),
+  .lab-fmt-table.post-kpi-table th:nth-child(4), .lab-fmt-table.post-kpi-table td:nth-child(4),
+  .lab-fmt-table.post-kpi-table th:nth-child(7), .lab-fmt-table.post-kpi-table td:nth-child(7) { display: none; }
+}

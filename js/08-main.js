@@ -3,28 +3,94 @@
 // Dipendenze: tutti i file precedenti (01-07).
 // ============================================================================
 
-async function init() {
-  // Avvio overlay di caricamento
-  loadingStart();
-  loadingStep('setup', 'Configurazione interfaccia…');
+// Carica on-demand gli script Google (GIS + GAPI) — tolti dall'<head> perché
+// pesano e servono solo a Google Calendar. Idempotente.
+let _googleApisRequested = false;
+function loadGoogleApis() {
+  if (_googleApisRequested) return;
+  _googleApisRequested = true;
+  const add = (src) => new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = src; s.async = true;
+    s.onload = resolve;
+    s.onerror = () => { console.warn('Script Google non caricato:', src); resolve(); };
+    document.head.appendChild(s);
+  });
+  Promise.all([
+    add('https://accounts.google.com/gsi/client'),
+    add('https://apis.google.com/js/api.js'),
+  ]).then(() => { if (typeof gcalInit === 'function') gcalInit(); });
+}
+window.loadGoogleApis = loadGoogleApis;
 
-  // Attiva tab calendario subito
-  document.querySelectorAll('section[data-tab="calendario"]').forEach(s => s.classList.add('tab-active'));
+async function init(opts) {
+  // silent = true → ricarica in background (stale-while-revalidate): niente
+  // overlay di caricamento, niente ri-setup degli eventi, solo ri-rendering
+  // con i dati freschi arrivati nel frattempo.
+  const silent = !!(opts && opts.silent);
+
+  if (silent) {
+    try { document.getElementById('loadingLog').innerHTML = ''; } catch(e) {}
+  } else {
+    loadingStart();
+    loadingStep('setup', 'Configurazione interfaccia…');
+  }
+
+  // Attiva tab calendario subito, SOLO al primo caricamento. In silent (SWR) la
+  // tab scelta dall'utente deve restare: riattivare il calendario qui lo
+  // sovrapponeva alla tab corrente (es. Profit) e il bottone sembrava rotto.
+  // Anche "Aggiorna tutti i dati" (init non silent) non deve spostare la scheda:
+  // il Calendario si attiva solo se nessuna scheda è già aperta.
+  if (!silent && !document.querySelector('section[data-tab].tab-active')) {
+    document.querySelectorAll('section[data-tab="calendario"]').forEach(s => s.classList.add('tab-active'));
+  }
   updateOnboarding();
-  setStatus('', 'Caricamento dati…');
-  // CRITICAL: setup eventi PRIMA del fetch — così i bottoni funzionano anche se il backend fallisce
-  calSetupEvents();
+  if (!silent) setStatus('', 'Caricamento dati…');
+  // CRITICAL: setup eventi PRIMA del fetch — così i bottoni funzionano anche se
+  // il backend fallisce. In silent NON va rifatto (raddoppierebbe i listener).
+  if (!silent) {
+    calSetupEvents();
+    if (typeof setupTabA11y === 'function') setupTabA11y();
+  }
   calRender();
+
+  // Scorciatoie dall'icona PWA (manifest.json "shortcuts"): ?shortcut=pianifica
+  // apre subito il modal nuovo post, ?shortcut=aste salta dritto alla tab Aste.
+  // Solo azioni DOM, nessuna dipendenza dal fetch dati che segue.
+  const params = new URLSearchParams(location.search);
+  const shortcut = silent ? null : params.get('shortcut');
+  const isSharedFile = silent ? false : params.get('shared') === '1';
+  if (shortcut === 'pianifica') {
+    setTimeout(() => {
+      calOpenModal(null, null);
+      if (isSharedFile) loadSharedFileIntoModal();
+    }, 50);
+  } else if (shortcut === 'aste') {
+    const asteTabBtn = document.querySelector('.tab-btn[data-tab="aste"]');
+    if (asteTabBtn) tabSwitch(asteTabBtn);
+  }
+  // Ripulisco l'URL: senza questo, un refresh della pagina riaprirebbe sempre
+  // lo stesso file condiviso.
+  if (shortcut || isSharedFile) {
+    history.replaceState(null, '', location.pathname);
+  }
   let savedSecret = '';
   try { savedSecret = sessionStorage.getItem('publish_secret') || localStorage.getItem('publish_secret') || ''; } catch(e) {}
-  if (savedSecret) {
-    loadPublishQueue();
+  if (!silent) {
+    if (savedSecret) loadPublishQueue();
+    if (savedSecret) checkTokenExpiryToast();
+    intelRestoreFields(); // ripristina API key e preferenze Intelligence
+    if (typeof updateNavCloudinaryBadge === 'function') updateNavCloudinaryBadge();
+    loadingDone('setup', 'Interfaccia pronta');
+    loadingProgress(10);
+    // Google Calendar: carica gli script Google DOPO che la dashboard ha
+    // renderizzato (idle) — oppure prima se l'utente apre la tab Calendario.
+    if ('requestIdleCallback' in window) {
+      requestIdleCallback(() => loadGoogleApis(), { timeout: 3500 });
+    } else {
+      setTimeout(loadGoogleApis, 2500);
+    }
   }
-  gcalInit(); // Google Calendar init sempre
-  intelRestoreFields(); // ripristina API key e preferenze Intelligence
-  if (typeof updateNavCloudinaryBadge === 'function') updateNavCloudinaryBadge();
-  loadingDone('setup', 'Interfaccia pronta');
-  loadingProgress(10);
 
   try {
     // 1. Avvio dei fetch in parallelo (concorrenza per caricamento veloce)
@@ -47,7 +113,7 @@ async function init() {
       });
 
     const subPromise = savedSecret
-      ? fetch(`${BACKEND_BASE}/api/subscribers`, { headers: { 'X-Publish-Secret': savedSecret } })
+      ? fetchWithRetry(`${BACKEND_BASE}/api/subscribers`, { headers: { 'X-Publish-Secret': savedSecret } })
           .then(res => res.ok ? res.json() : (res.status === 401 ? { unauthorized: true } : { error: true }))
           .catch(e => ({ error: true }))
       : Promise.resolve({ unauthorized: true });
@@ -68,9 +134,8 @@ async function init() {
     const profile = ig.profile || {};
     daily.sort((a,b) => new Date(a.date) - new Date(b.date));
     CACHED = { daily, posts, profile };
-    if (isMockIg) {
-      window.IS_USING_MOCK_IG = true;
-    } else {
+    window.IS_USING_MOCK_IG = isMockIg; // torna false appena il backend risponde di nuovo
+    if (!isMockIg) {
       loadingDone('ig', `Instagram · ${posts.length} post · ${daily.length} giorni`);
     }
     loadingProgress(35);
@@ -115,7 +180,7 @@ async function init() {
       (p.media_engagement != null && p.media_engagement > 0) ||
       (p.media_like_count != null && p.media_like_count > 0)
     );
-    const ctx = renderKPIs(daily, profile, validPosts);
+    const ctx = renderKPIs(daily, profile, validPosts, ig.views_total_30d || 0);
     if (ctx) {
       CACHED.period = ctx.period;
       renderWeeks(ctx.period, validPosts);
@@ -123,6 +188,7 @@ async function init() {
       renderFollowerAnalysis(daily);
     }
     renderLatest(validPosts);
+    renderPostKpi(validPosts);
     renderTopPostsByFormat(validPosts);
     renderFormatTable(validPosts);
     renderEngagementMix(validPosts);
@@ -131,7 +197,6 @@ async function init() {
     renderSlots(validPosts);
     setupWowToggle(validPosts);
     renderDailyActions(daily, validPosts, profile);
-    document.getElementById('compYou').textContent = numIt(profile.followers_count);
     loadingDone('render', `KPI e grafici pronti · ${validPosts.length} post analizzati`);
     loadingProgress(75);
 
@@ -189,13 +254,6 @@ async function init() {
     }
     loadingProgress(98);
 
-    // Aggiorno barra mappa: scala log su max 100k (L4 medio)
-    const mapBar = document.getElementById('mapYouBar');
-    if (mapBar) {
-      const f = profile.followers_count;
-      const pct = f > 0 ? Math.min(40, Math.max(8, (Math.log10(f) / 5) * 40)) : 8;
-      mapBar.style.width = pct + '%';
-    }
     const now = new Date();
     document.getElementById('footTime').textContent = now.toLocaleString('it-IT');
     if (window.IS_USING_MOCK_IG) {
@@ -203,14 +261,112 @@ async function init() {
     } else {
       setStatus('live', 'Live · ' + now.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}));
     }
-    loadingFinish(true);
+    if (typeof updateFreshnessLabels === 'function') updateFreshnessLabels();
+    if (silent) { flashDataUpdated(); } else { loadingFinish(true); }
   } catch(e) {
     console.error('Backend error:', e);
-    setStatus('error', 'Errore: ' + e.message.slice(0,60));
-    loadingStep('error', 'Errore connessione backend: ' + e.message.slice(0, 60), 'error');
-    loadingFinish(false);
+    if (!silent) {
+      setStatus('error', 'Errore: ' + e.message.slice(0,60));
+      loadingStep('error', 'Errore connessione backend: ' + e.message.slice(0, 60), 'error');
+      loadingFinish(false);
+    }
   }
 }
+
+// Aggiunge "· agg. Xfa" al badge di ogni tab in base a quando i suoi dati
+// sono stati scaricati l'ultima volta (timestamp di cache di fetchCachedBackend).
+const _FRESH_MAP = {
+  performance: 'cache_ig_insights',
+  contentlab: 'cache_ig_insights',
+};
+function updateFreshnessLabels() {
+  for (const [tab, key] of Object.entries(_FRESH_MAP)) {
+    // solo il PRIMO badge "Live" della tab (le sottosezioni ne hanno diversi)
+    const el = document.querySelector(`section[data-tab="${tab}"] .section-meta.live`);
+    if (!el) continue;
+    if (!el.dataset.base) el.dataset.base = el.textContent.trim().replace(/ · agg\. .*$/, '');
+    const age = (typeof cacheAge === 'function') ? cacheAge(key) : null;
+    const rel = age ? (typeof relTime === 'function' ? relTime(age) : '') : '';
+    el.textContent = rel ? `${el.dataset.base} · agg. ${rel}` : el.dataset.base;
+  }
+}
+
+// ============================================================================
+// AVVISO SCADENZA TOKEN INSTAGRAM — SOLO in dashboard, mai su Telegram
+// (Telegram è riservato alle notifiche sui post). Un toast persistente che
+// spiega quanti giorni mancano e, al tap, apre "Configura" dove c'è lo
+// stato dettagliato. Un avviso al giorno (localStorage): si ripresenta ad
+// ogni apertura della dashboard finché non viene rinnovato — è voluto,
+// serve proprio a non farlo dimenticare — ma non spam ad ogni singolo
+// refresh nella stessa giornata.
+// ============================================================================
+async function checkTokenExpiryToast() {
+  if (typeof fetchTokenStatus !== 'function' || typeof toast !== 'function') return;
+  const today = new Date().toISOString().slice(0, 10);
+  let lastWarnedDate = '';
+  try { lastWarnedDate = localStorage.getItem('token_expiry_warned_date') || ''; } catch (e) {}
+  if (lastWarnedDate === today) return;
+
+  const status = await fetchTokenStatus();
+  if (!status || status.daysLeft == null || status.daysLeft > 7) return;
+
+  try { localStorage.setItem('token_expiry_warned_date', today); } catch (e) {}
+  const d = status.daysLeft;
+  const quando = d <= 0 ? 'oggi (o è già scaduto)' : `tra ${d} giorn${d === 1 ? 'o' : 'i'}`;
+  toast(`Token Instagram in scadenza · ${quando} · tocca per la procedura di rinnovo`, d <= 1 ? 'error' : 'warn', 25000, () => {
+    document.getElementById('btnConfig')?.click();
+  });
+}
+
+// Piccolo segnale visivo quando un aggiornamento in background ha ridisegnato
+// la dashboard: un lampo tenue sul badge "Live" + toast se disponibile.
+function flashDataUpdated() {
+  const el = document.getElementById('freshness') || document.getElementById('navStatus');
+  if (el) {
+    el.classList.add('data-flash');
+    setTimeout(() => el.classList.remove('data-flash'), 1400);
+  }
+  if (typeof toast === 'function') toast('Dati aggiornati', 'ok', 2200);
+}
+
+// Stale-while-revalidate: quando fetchCachedBackend scopre dati nuovi in
+// background, ricarica in silenzio (debounce per aspettare che TUTTe le
+// revalidation in corso finiscano prima di ridisegnare una volta sola).
+let _swrTimer = null;
+window.__onDataRevalidated = function (cacheKey) {
+  clearTimeout(_swrTimer);
+  _swrTimer = setTimeout(() => {
+    init({ silent: true }).catch(e => console.warn('Aggiornamento silenzioso fallito:', e));
+  }, 900);
+};
+
+// ============================================================================
+// INDICATORE OFFLINE — la PWA funziona anche senza rete (service worker), ma
+// l'utente deve sapere che sta guardando l'ultima copia salvata.
+// ============================================================================
+(function () {
+  const pill = document.createElement('div');
+  pill.id = 'offline-pill';
+  const i = document.createElement('span');
+  i.className = 'material-symbols-rounded'; i.textContent = 'cloud_off';
+  pill.append(i, document.createTextNode(' Offline · ultima copia salvata'));
+  let wasOffline = false;
+  const sync = () => {
+    const off = !navigator.onLine;
+    if (off && !pill.isConnected) (document.body || document.documentElement).appendChild(pill);
+    else if (!off && pill.isConnected) pill.remove();
+    if (off && !wasOffline && typeof toast === 'function') toast("Sei offline · vedi l'ultima copia salvata", 'warn', 6000);
+    if (!off && wasOffline) {
+      if (typeof toast === 'function') toast('Di nuovo online', 'ok', 2200);
+      if (typeof init === 'function') init({ silent: true }).catch(() => {});
+    }
+    wasOffline = off;
+  };
+  window.addEventListener('online', sync);
+  window.addEventListener('offline', sync);
+  window.addEventListener('load', sync);
+  sync();
+})();
 
 document.getElementById('btnConfig').addEventListener('click', () => {
   // Mostro l'URL backend corrente (vuoto = default) e verifico lo stato
@@ -233,6 +389,36 @@ document.getElementById('btnConfig').addEventListener('click', () => {
     ? `YouTube · attivo (${window.ytPublishedVideos.length} video)` : 'YouTube · nessun dato';
   if (stDemo) stDemo.textContent = (window.CACHED_DEMO && window.CACHED_DEMO.available)
     ? 'Demografia · attiva' : 'Demografia · in attesa di Meta';
+
+  // Stato Cloudinary (era un badge fisso in barra, ora vive solo qui)
+  if (typeof updateNavCloudinaryBadge === 'function') updateNavCloudinaryBadge();
+
+  // Stato token Instagram: async, aggiorna la riga appena arriva la risposta.
+  const stToken = document.getElementById('stToken');
+  const stTokenIcon = document.getElementById('stTokenIcon');
+  if (stToken) {
+    stToken.textContent = 'Token Instagram · verifica…';
+    if (stTokenIcon) stTokenIcon.style.color = 'var(--ink-mute)';
+    if (typeof fetchTokenStatus === 'function') {
+      fetchTokenStatus().then(status => {
+        if (!stToken.isConnected) return; // il modal è stato chiuso nel frattempo
+        if (!status || status.daysLeft == null) {
+          stToken.textContent = 'Token Instagram · scadenza non verificabile';
+          if (stTokenIcon) stTokenIcon.style.color = 'var(--ink-mute)';
+          return;
+        }
+        const d = status.daysLeft;
+        if (d <= 7) {
+          stToken.textContent = `Token Instagram · scade tra ${d <= 0 ? '0' : d} giorn${d === 1 ? 'o' : 'i'} ⚠️`;
+          if (stTokenIcon) stTokenIcon.style.color = d <= 1 ? 'var(--neg)' : 'var(--accent)';
+        } else {
+          stToken.textContent = `Token Instagram · attivo (scade tra ${d} giorni)`;
+          if (stTokenIcon) stTokenIcon.style.color = 'var(--pos)';
+        }
+      });
+    }
+  }
+
   document.getElementById('modal').classList.add('show');
 });
 document.getElementById('btnCancel').addEventListener('click', () => document.getElementById('modal').classList.remove('show'));
@@ -256,3 +442,70 @@ document.getElementById('btnShareClose').addEventListener('click', () => documen
 document.getElementById('modalShare').addEventListener('click', (e) => { if (e.target.id === 'modalShare') document.getElementById('modalShare').classList.remove('show'); });
 
 document.addEventListener('DOMContentLoaded', () => { init(); });
+
+// Tiene aggiornato il "· agg. Xfa" dei badge di sezione mentre la app resta aperta.
+setInterval(() => { if (typeof updateFreshnessLabels === 'function') updateFreshnessLabels(); }, 30000);
+
+// ============================================================================
+// PULL-TO-REFRESH (PWA mobile) — trascina verso il basso dalla cima per
+// ricaricare. Su desktop / senza touch non si attiva.
+// ============================================================================
+(function () {
+  if (!('ontouchstart' in window) && !navigator.maxTouchPoints) return;
+
+  const THRESHOLD = 68;   // px di trascinamento per far scattare il refresh
+  const MAX_PULL  = 100;  // px oltre cui non scende più
+
+  const ind = document.createElement('div');
+  ind.id = 'ptr-indicator';
+  ind.innerHTML = '<span class="material-symbols-rounded">arrow_downward</span>';
+  document.addEventListener('DOMContentLoaded', () => document.body.appendChild(ind));
+  if (document.body) document.body.appendChild(ind);
+
+  let startY = 0, pulling = false, dist = 0, triggered = false;
+  const atTop = () => (window.scrollY || document.documentElement.scrollTop || 0) <= 0;
+
+  window.addEventListener('touchstart', (e) => {
+    if (triggered || e.touches.length !== 1 || !atTop()) { pulling = false; return; }
+    // Dentro una finestra (es. nuovo post) il pull-to-refresh farebbe perdere bozza e upload.
+    if (e.target.closest && e.target.closest('.cal-modal-bg, .modal-bg, .cal-detail-bg')) { pulling = false; return; }
+    // non partire se il tocco è dentro un elemento scrollabile in orizzontale/verticale proprio
+    startY = e.touches[0].clientY;
+    pulling = true; dist = 0;
+  }, { passive: true });
+
+  window.addEventListener('touchmove', (e) => {
+    if (!pulling || triggered) return;
+    const dy = e.touches[0].clientY - startY;
+    if (dy <= 0 || !atTop()) {
+      pulling = false;
+      ind.style.transform = '';
+      ind.classList.remove('ptr-visible', 'ptr-ready');
+      return;
+    }
+    dist = Math.min(MAX_PULL, dy * 0.5);
+    ind.classList.add('ptr-visible');
+    ind.classList.toggle('ptr-ready', dist >= THRESHOLD);
+    ind.style.transform = `translateX(-50%) translateY(${dist}px)`;
+    if (dy > 8) e.preventDefault(); // blocca il bounce nativo mentre si tira
+  }, { passive: false });
+
+  const end = () => {
+    if (!pulling || triggered) return;
+    pulling = false;
+    if (dist >= THRESHOLD) {
+      triggered = true;
+      if (navigator.vibrate) navigator.vibrate(12); // micro-feedback tattile
+      ind.classList.add('ptr-spinning');
+      ind.classList.remove('ptr-ready');
+      ind.querySelector('.material-symbols-rounded').textContent = 'refresh';
+      ind.style.transform = 'translateX(-50%) translateY(52px)';
+      setTimeout(() => location.reload(), 180);
+    } else {
+      ind.classList.remove('ptr-visible', 'ptr-ready');
+      ind.style.transform = '';
+    }
+  };
+  window.addEventListener('touchend', end, { passive: true });
+  window.addEventListener('touchcancel', end, { passive: true });
+})();
