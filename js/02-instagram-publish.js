@@ -459,7 +459,7 @@ function renderPublishQueue(queue) {
     return;
   }
   // Ordino: prima i pending per orario, poi published/error
-  const order = { pending: 0, error: 1, published: 2 };
+  const order = { approval: 0, expected: 0, pending: 0, error: 1, published: 2, skipped: 3 };
   const sorted = [...queue].sort((a, b) => {
     const oa = order[a.status] ?? 3, ob = order[b.status] ?? 3;
     if (oa !== ob) return oa - ob;
@@ -467,6 +467,9 @@ function renderPublishQueue(queue) {
   });
   const statusMeta = {
     pending:    { label: 'in attesa', color: 'var(--accent)', icon: 'schedule' },
+    approval:   { label: 'da approvare', color: 'var(--accent)', icon: 'hourglass_top' },
+    expected:   { label: 'previsto', color: 'var(--ink-mute)', icon: 'event_upcoming' },
+    skipped:    { label: 'saltato', color: 'var(--ink-mute)', icon: 'skip_next' },
     processing: { label: 'in pubblicazione…', color: 'var(--accent)', icon: 'progress_activity' },
     published:  { label: 'pubblicato', color: 'var(--pos)', icon: 'check_circle' },
     error:      { label: 'errore', color: 'var(--neg)', icon: 'error' }
@@ -479,7 +482,7 @@ function renderPublishQueue(queue) {
     const cap = (p.caption || '').replace(/</g,'&lt;').slice(0, 70) || '(senza caption)';
     const kindMap = { REELS: '<svg class="brand-ico ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg> Reel', CAROUSEL_ALBUM: '<svg class="brand-ico ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg> Carosello', IMAGE: '<svg class="brand-ico ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg> Foto', STORY: '<svg class="brand-ico ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg> Story' };
     const kind = kindMap[p.mediaType] || '<svg class="brand-ico ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg> Foto';
-    const canDelete = p.status === 'pending' || p.status === 'error';
+    const canDelete = ['pending', 'error', 'approval', 'expected', 'skipped'].includes(p.status);
     h += `<div class="queue-row">
       <span class="material-symbols-rounded" style="color:${m.color};font-size:20px;">${m.icon}</span>
       <div class="queue-main">

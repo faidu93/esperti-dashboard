@@ -443,13 +443,13 @@ function calRender() {
     // Post in coda di pubblicazione automatica (backend), non ancora usciti.
     if (calCurrentFilter !== 'yt' && Array.isArray(window.publishQueueItems)) {
       window.publishQueueItems
-        .filter(q => q.status !== 'published' && q.scheduledAt && calDateStr(new Date(q.scheduledAt)) === ds)
+        .filter(q => q.status !== 'published' && q.status !== 'skipped' && q.scheduledAt && calDateStr(new Date(q.scheduledAt)) === ds)
         .forEach(q => {
           const d = new Date(q.scheduledAt);
           const hhmm = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
           const firstLine = String(q.caption || '').replace(/\s*\[COLLAB:[^\]]+\]/, '').split('\n').find(s => s.trim()) || 'Post programmato';
           const label = esc(calShortTitle(firstLine));
-          const stato = q.status === 'error' ? '⚠️ ' : '✅ ';
+          const stato = q.status === 'error' ? '⚠️ ' : ['approval', 'expected'].includes(q.status) ? '⏳ ' : '✅ ';
           posts += `<div class="cal-post plan ${esc(q.mediaType || 'IMAGE')} autopub"
             onclick="document.getElementById('queueList')?.scrollIntoView({behavior:'smooth',block:'center'})"
             title="Coda di pubblicazione automatica · IG · ${esc(hhmm)} ${label}${q.status === 'error' ? ' · errore' : ''}">${calPostChip('ig', q.mediaType || 'IMAGE', esc(hhmm) + ' ' + stato + label)}</div>`;
