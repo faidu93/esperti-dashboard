@@ -26,66 +26,155 @@ async function concorrentiCarica(corpo, chiedi = false) {
     concorrentiDati = j;
   } catch (e) {
     toast('Errore report concorrenti: ' + e.message, 'error');
-    if (!concorrentiDati) { box.innerHTML = concorrentiNota('Non riuscito: ' + e.message); return; }
+    if (!concorrentiDati) {
+      box.innerHTML = concorrentiNota('Non riuscito: ' + e.message) + '<button type="button" class="cal-btn" data-mostra>Riprova</button>';
+      return;
+    }
+    // Aggiunta o rimozione fallita: la schermata resta com'è, col nome appena scritto.
+    if (corpo && corpo.azione !== 'aggiorna') return;
   }
   concorrentiDisegna();
 }
 
-// Colonne della lista: si ordina toccando l'intestazione (all'inizio i migliori in alto).
-const CONCORRENTI_COLONNE = [['visualizzazioni', 'Views'], ['like', 'Like'], ['commenti', 'Comm.'], ['volte', 'Resa']];
+// Due viste (reel / post e caroselli): ognuna ha i suoi KPI e i suoi ordinamenti.
+const CONCORRENTI_VISTE = {
+  reel: { nome: 'Reel', vuoto: 'Nessun reel in questi giorni.', kpi: [['visualizzazioni', 'Views'], ['like', 'Like'], ['commenti', 'Commenti']] },
+  post: { nome: 'Post e caroselli', vuoto: 'Nessun post o carosello in questi giorni.', kpi: [['like', 'Like'], ['commenti', 'Commenti']] },
+};
+let concorrentiVista = null; // scelta al primo report; poi resta quella toccata
 let concorrentiOrdine = 'volte';
 
-function concorrentiRiga(c) {
-  const num = (n) => (typeof n === 'number' ? new Intl.NumberFormat('it-IT', { notation: 'compact', maximumFractionDigits: 1 }).format(n) : '–');
-  const link = /^https:\/\/www\.instagram\.com\//.test(c.link || '') ? c.link : '';
-  const giorno = new Date(c.data).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
-  const titolo = esc((c.testo || '(senza didascalia)').split('\n')[0]);
-  return `<tr${c.bene ? ' class="bene"' : ''}>
-    <td>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${titolo}</a>` : `<span>${titolo}</span>`}
-      <small>${esc(c.pagine.map((p) => '@' + p).join(' + '))} · ${esc(c.tipo)} · ${esc(giorno)}${c.nuovo ? ' · nuovo' : ''}</small></td>
-    <td>${num(c.visualizzazioni)}</td><td>${num(c.like)}</td><td>${num(c.commenti)}</td>
-    <td>${c.volte === null ? '–' : `×${esc(c.volte.toLocaleString('it-IT'))}`}</td>
-  </tr>`;
+function concorrentiNumero(n) {
+  if (typeof n !== 'number') return '–';
+  const it = (v) => v.toLocaleString('it-IT', { maximumFractionDigits: 1 });
+  if (n >= 999950) return `${it(n / 1e6)} mln`;
+  if (n >= 1e4) return `${it(n / 1e3)}k`;
+  return n.toLocaleString('it-IT');
 }
 
-function concorrentiTabella(contenuti) {
-  const valore = (c) => (typeof c[concorrentiOrdine] === 'number' ? c[concorrentiOrdine] : -1);
-  const righe = [...contenuti].sort((a, b) => valore(b) - valore(a));
-  return `<table class="conc-tab"><thead><tr><th>Contenuto</th>${CONCORRENTI_COLONNE.map(([k, t]) =>
-    `<th><button type="button" data-ordina="${k}">${t}${k === concorrentiOrdine ? ' ▼' : ''}</button></th>`).join('')}</tr></thead>
-    <tbody>${righe.map(concorrentiRiga).join('')}</tbody></table>
-    <div class="queue-meta" style="margin-top:8px;">Resa = quanto è andato rispetto al solito di quella pagina. In verde da ×1,5 in su.</div>`;
+// Argomento, dalle parole della didascalia: vince la prima regola che corrisponde (niente IA: sarebbe a consumo).
+const CONCORRENTI_ARGOMENTI = [
+  ['Consigli di giornata', /chi schierare|ranking (portieri|difensori|centrocampisti|attaccanti)|scommesse al fantacalcio|consigli (per reparto|per la)|probabili formazioni/],
+  ['Storie e curiosità', /quella volta|ultimi \d\d anni|gli ex\b|nati il|a 19 anni|nessuno poteva prevedere|la scena/],
+  ['Scambi e mercato', /scambi|cedere|mercato|parcheggiat|trasferiment|listone|arrivo di|\bvice\b/],
+  ['Classifiche e bilanci', /(del|il|fine) 2026|top ?11|flop|delusion|bidoni|premi\b|classifica|dicembre di fuoco/],
+  ['Analisi e tattica', /analiz|analisi|gol attesi|\bxg\b|heatmap|statistica|quando gioca|\bdato\b|blocco|difesa|assist|promess|\bpunta\b/],
+];
+let concorrentiArgomento = ''; // '' = tutti
+
+function concorrentiTema(testo) {
+  // NFKD riporta a lettere normali i grassetti «𝗥𝗔𝗡𝗞𝗜𝗡𝗚»; gli hashtag non contano.
+  const t = String(testo || '').normalize('NFKD').replace(/#\S+/g, ' ').toLowerCase();
+  return CONCORRENTI_ARGOMENTI.find(([, regola]) => regola.test(t))?.[0] || 'Altro';
+}
+
+function concorrentiRiga(c) {
+  const link = /^https:\/\/www\.instagram\.com\//.test(c.link || '') ? c.link : '';
+  const copertina = /^https:\/\//.test(c.copertina || '') ? c.copertina : '';
+  const titolo = (c.testo || '').trim().split('\n')[0] || '(senza didascalia)';
+  const giorno = new Date(c.data).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+  const icona = c.tipo === 'Reel' || c.tipo === 'Video' ? 'movie' : c.tipo === 'Carosello' ? 'filter_none' : 'image';
+  const apri = (classe, dentro, extra = '') => (link
+    ? `<a class="${classe}" href="${esc(link)}" target="_blank" rel="noopener"${extra}>${dentro}</a>`
+    : `<span class="${classe}">${dentro}</span>`);
+  // Il segnaposto sta sotto l'immagine: se il link di Instagram è scaduto, l'immagine si toglie e resta lui.
+  const immagine = `<span class="material-symbols-rounded" aria-hidden="true">${icona}</span>${copertina
+    ? `<img src="${esc(copertina)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}`;
+  const kpi = CONCORRENTI_VISTE[concorrentiVista].kpi.map(([k, nome]) =>
+    `<div class="conc-kpi${k === concorrentiOrdine ? ' scelto' : ''}"><dt>${nome}</dt><dd>${concorrentiNumero(c[k])}</dd></div>`).join('');
+  const resa = typeof c.volte === 'number' ? `×${c.volte.toLocaleString('it-IT', { maximumFractionDigits: c.volte >= 10 ? 1 : 2 })}` : '–';
+  return `<li class="conc-item${c.bene ? ' bene' : ''}">
+    ${apri('conc-cover', immagine, ' tabindex="-1" aria-hidden="true"')}
+    <div class="conc-testo">
+      ${apri('conc-titolo', esc(titolo))}
+      <div class="conc-tema">${esc(concorrentiTema(c.testo))}</div>
+      <div class="conc-pagine">${esc((c.pagine || []).map((p) => '@' + p).join(' + '))}</div>
+      <div class="conc-quando">${concorrentiVista === 'post' ? `${esc(c.tipo)}, ` : ''}${esc(giorno)}${c.nuovo ? ' <b>Nuovo</b>' : ''}</div>
+    </div>
+    <dl class="conc-numeri">${kpi}<div class="conc-kpi conc-resa${concorrentiOrdine === 'volte' ? ' scelto' : ''}"><dt>Resa</dt><dd>${resa}</dd></div></dl>
+  </li>`;
+}
+
+function concorrentiElenco(contenuti) {
+  const gruppi = { reel: contenuti.filter((c) => c.tipo === 'Reel'), post: contenuti.filter((c) => c.tipo !== 'Reel') };
+  if (!concorrentiVista) concorrentiVista = gruppi.reel.length || !gruppi.post.length ? 'reel' : 'post';
+  const vista = CONCORRENTI_VISTE[concorrentiVista];
+  const ordini = [['volte', 'Resa'], ...vista.kpi, ['data', 'Più recenti']];
+  if (!ordini.some(([k]) => k === concorrentiOrdine)) concorrentiOrdine = 'volte';
+  const valore = (c) => {
+    if (concorrentiOrdine === 'data') return Date.parse(c.data) || 0;
+    return typeof c[concorrentiOrdine] === 'number' ? c[concorrentiOrdine] : -1;
+  };
+  const conteggi = new Map();
+  for (const c of gruppi[concorrentiVista]) {
+    const t = concorrentiTema(c.testo);
+    conteggi.set(t, (conteggi.get(t) || 0) + 1);
+  }
+  if (!conteggi.has(concorrentiArgomento)) concorrentiArgomento = '';
+  const righe = gruppi[concorrentiVista]
+    .filter((c) => !concorrentiArgomento || concorrentiTema(c.testo) === concorrentiArgomento)
+    .sort((a, b) => valore(b) - valore(a));
+  const temi = [['', 'Tutti', gruppi[concorrentiVista].length],
+    ...[...conteggi].sort((a, b) => b[1] - a[1]).map(([t, n]) => [t, t, n])].map(([k, nome, n]) =>
+    `<button type="button" data-argomento="${k}" aria-pressed="${k === concorrentiArgomento}">${nome} <small>${n}</small></button>`).join('');
+  const schede = Object.entries(CONCORRENTI_VISTE).map(([k, v]) =>
+    `<button type="button" data-vista="${k}" aria-pressed="${k === concorrentiVista}">${v.nome} <span>${gruppi[k].length}</span></button>`).join('');
+  const chip = ordini.map(([k, nome]) =>
+    `<button type="button" data-ordina="${k}" aria-pressed="${k === concorrentiOrdine}">${nome}</button>`).join('');
+  return `<div class="conc-schede" role="group" aria-label="Tipo di contenuto">${schede}</div>
+    <div class="conc-ordina" role="group" aria-label="Argomento"><span>Argomento</span>${temi}</div>
+    <div class="conc-ordina" role="group" aria-label="Ordina per"><span>Ordina per</span>${chip}</div>
+    <p class="conc-legenda">La resa confronta il contenuto con il solito di quella pagina nello stesso formato: ×2 è il doppio. <b>In verde da ×1,5.</b></p>
+    ${righe.length ? `<ul class="conc-lista ${concorrentiVista}">${righe.map(concorrentiRiga).join('')}</ul>` : concorrentiNota(vista.vuoto)}`;
 }
 
 function concorrentiDisegna() {
   const { pagine, report } = concorrentiDati;
-  const chip = pagine.map((p) => `<span style="font-family:var(--font-mono);font-size:11px;border:1px solid var(--line);border-radius:14px;padding:4px 4px 4px 10px;">@${esc(p)} <button type="button" data-togli="${esc(p)}" aria-label="Togli ${esc(p)}" style="background:none;border:0;color:var(--ink-mute);cursor:pointer;">×</button></span>`).join('');
+  const chip = pagine.map((p) => `<span class="conc-pagina">@${esc(p)}<button type="button" data-togli="${esc(p)}" aria-label="Togli ${esc(p)}">×</button></span>`).join('');
   const aperte = concorrentiBox().querySelector('details')?.open ? ' open' : '';
   let corpo = concorrentiNota('Nessun report ancora: premi «Aggiorna ora».');
   let quando = '';
   if (report) {
-    quando = `Ultimi ${report.giorni} giorni · ${report.contenuti.length} contenuti · aggiornato ${new Date(report.creato).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
-    corpo = report.errori.map((e) => `<div class="queue-meta" style="color:var(--neg);">⚠ @${esc(e.nome)} non letta: ${esc(e.errore)}</div>`).join('')
-      + (report.contenuti.length ? concorrentiTabella(report.contenuti) : concorrentiNota('Nessun contenuto in questi giorni.'));
+    quando = `Ultimi ${report.giorni} giorni. Aggiornato il ${new Date(report.creato).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+    corpo = report.errori.map((e) => `<div class="conc-errore">⚠ @${esc(e.nome)} non letta: ${esc(e.errore)}</div>`).join('')
+      + (report.contenuti.length ? concorrentiElenco(report.contenuti) : concorrentiNota('Nessun contenuto in questi giorni.'));
   }
-  concorrentiBox().innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-      <div class="queue-meta">${esc(quando)}</div>
+  concorrentiBox().innerHTML = `<div class="conc-testa">
+      <div>${esc(quando)}</div>
       <button type="button" class="cal-btn" data-aggiorna>Aggiorna ora</button>
     </div>${corpo}
-    <details style="margin-top:14px;"${aperte}><summary style="cursor:pointer;font-weight:700;">Pagine seguite (${pagine.length})</summary>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">${chip}</div>
-      <div class="intel-field" style="margin-top:10px;"><div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <input type="text" id="concorrentiNuova" placeholder="@nomepagina o link" style="max-width:260px;">
+    <details class="conc-seguite"${aperte}><summary>Pagine seguite (${pagine.length})</summary>
+      <div class="conc-pagine-elenco">${chip}</div>
+      <div class="conc-aggiungi">
+        <input type="text" id="concorrentiNuova" placeholder="@nomepagina o link" aria-label="Nuova pagina da seguire">
         <button type="button" class="cal-btn" data-aggiungi>+ Aggiungi pagina</button>
-      </div></div>
+      </div>
     </details>`;
 }
+
+// Copertine scadute o non raggiungibili: via l'immagine, resta il segnaposto (l'errore non risale, serve la cattura).
+document.addEventListener('error', (ev) => {
+  if (ev.target.matches?.('#concorrentiBox .conc-cover img')) ev.target.remove();
+}, true);
+
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter' && ev.target.id === 'concorrentiNuova') concorrentiBox().querySelector('[data-aggiungi]').click();
+});
 
 document.addEventListener('click', async (ev) => {
   if (ev.target.closest('.tab-btn[data-tab="intelligence"]')) return concorrentiCarica();
   const b = ev.target.closest('#concorrentiBox button');
   if (!b) return;
-  if (b.dataset.ordina) { concorrentiOrdine = b.dataset.ordina; return concorrentiDisegna(); }
+  const scelta = b.dataset.vista ? 'vista' : b.dataset.ordina ? 'ordina' : 'argomento' in b.dataset ? 'argomento' : '';
+  if (scelta) {
+    const valore = b.dataset[scelta];
+    if (scelta === 'vista') concorrentiVista = valore;
+    else if (scelta === 'ordina') concorrentiOrdine = valore;
+    else concorrentiArgomento = valore;
+    concorrentiDisegna();
+    concorrentiBox().querySelector(`[data-${scelta}="${valore}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   b.disabled = true;
   if (b.dataset.togli) await concorrentiCarica({ azione: 'togli', nome: b.dataset.togli }, true);
   else if ('aggiungi' in b.dataset) await concorrentiCarica({ azione: 'aggiungi', nome: document.getElementById('concorrentiNuova').value }, true);
