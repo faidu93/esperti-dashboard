@@ -90,6 +90,65 @@ function numeriCard(weeks, key, title, sub, extra) {
     `<p class="kn-value">${cur == null ? '—' : numeriFmt(cur)}${numeriPill(cur, weeks[2][key])}</p>${numeriBars(weeks, key)}</article>`;
 }
 
+function numeriDayName(day) {
+  const d = new Date(day + 'T12:00:00');
+  return `${d.getDate()} ${NUMERI_MESI[d.getMonth()]}`;
+}
+
+// Tocco (o mouse) su un giorno del grafico: persone raggiunte e post usciti quel giorno
+let numeriPicked = null;
+function numeriWireDays(grid, daily, posts) {
+  const info = grid.querySelector('.kn-info');
+  const days = [...grid.querySelectorAll('button.kn-day')];
+  if (!info || !days.length) return;
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  };
+  const show = btn => {
+    const day = btn.dataset.day;
+    numeriPicked = day;
+    days.forEach(b => { b.classList.toggle('on', b === btn); b.tabIndex = b === btn ? 0 : -1; });
+    const reach = (daily.find(d => d.date === day) || {}).reach || 0;
+    const head = el('p', 'kn-info-day');
+    head.append(el('strong', '', numeriDayName(day)), ` · ${numeriFmt(reach)} persone raggiunte`);
+    const out = posts.filter(p => numeriDay(new Date(p.timestamp)) === day);
+    const rows = out.map(p => {
+      const link = /^https:\/\//.test(p.media_permalink || '');
+      const row = el(link ? 'a' : 'div', 'kn-info-post');
+      if (link) { row.href = p.media_permalink; row.target = '_blank'; row.rel = 'noopener'; }
+      row.append(el('span', '', (p.media_caption || '').trim().split('\n')[0] || 'Post senza testo'));
+      if (p.media_reach > 0) row.append(el('b', '', `${numeriFmt(p.media_reach)} in totale`));
+      return row;
+    });
+    info.replaceChildren(head, ...(rows.length ? rows : [el('p', 'kn-info-none', 'Nessun post uscito quel giorno')]));
+  };
+  days.forEach((btn, i) => {
+    btn.addEventListener('click', () => show(btn));
+    btn.addEventListener('keydown', e => {
+      const next = days[i + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)];
+      if (next && next !== btn) { e.preventDefault(); show(next); next.focus(); }
+    });
+  });
+  // Le barre sono strette: si sceglie il giorno più vicino al dito (anche scorrendo) o al mouse
+  const plot = grid.querySelector('.kn-plot');
+  const nearest = e => {
+    const dist = b => { const r = b.getBoundingClientRect(); return Math.abs(e.clientX - (r.left + r.right) / 2); };
+    const btn = days.reduce((a, b) => (dist(b) < dist(a) ? b : a));
+    if (btn.dataset.day !== numeriPicked) show(btn);
+  };
+  plot.addEventListener('pointerdown', nearest);
+  plot.addEventListener('pointermove', nearest);
+  const before = days.find(b => b.dataset.day === numeriPicked);
+  if (before) show(before);
+  else {
+    days[days.length - 1].tabIndex = 0;
+    info.replaceChildren(el('p', 'kn-info-none', 'Tocca un giorno per vedere cosa è uscito'));
+  }
+}
+
 // Grafico grande: le persone raggiunte ogni giorno, con la media di ogni settimana
 function numeriHero(weeks, daily) {
   const reach = new Map(daily.map(d => [d.date, d.reach || 0]));
@@ -103,10 +162,9 @@ function numeriHero(weeks, daily) {
   const lines = [0, 1, 2, 3].map(n => `<u style="bottom:${pct(step * n)}%"><span>${numeriFmt(step * n)}</span></u>`).join('');
   const cols = weeks.map((w, i) => {
     const bars = days[i].map(day => {
-      if (!reach.has(day)) return '<i></i>';
+      if (!reach.has(day)) return '<span class="kn-day"></span>';
       const v = reach.get(day);
-      const d = new Date(day + 'T12:00:00');
-      return `<i style="height:${pct(v)}%" title="${d.getDate()} ${NUMERI_MESI[d.getMonth()]}: ${numeriFmt(v)} persone"></i>`;
+      return `<button type="button" class="kn-day" tabindex="-1" data-day="${day}" aria-label="${numeriDayName(day)}: ${numeriFmt(v)} persone"><i style="height:${pct(v)}%"></i></button>`;
     }).join('');
     const avg = w.reachDay == null ? '' : `<s style="bottom:${pct(w.reachDay)}%"><b>${numeriFmt(w.reachDay)}</b></s>`;
     return `<div class="kn-week${i === 3 ? ' now' : ''}">${bars}${avg}</div>`;
@@ -117,7 +175,7 @@ function numeriHero(weeks, daily) {
   return '<article class="kn-card kn-hero"><h2>Persone raggiunte al giorno</h2>' +
     '<p class="kn-sub">Ultime 4 settimane; la linea tratteggiata è la media della settimana</p>' +
     `<p class="kn-value">${cur == null ? '—' : numeriFmt(cur)}${numeriPill(cur, weeks[2].reachDay)}<small>di media</small></p>` +
-    `<div class="kn-plot">${lines}<div class="kn-weeks">${cols}</div></div><div class="kn-axis">${labels}</div></article>`;
+    `<div class="kn-plot">${lines}<div class="kn-weeks">${cols}</div></div><div class="kn-axis">${labels}</div><div class="kn-info" aria-live="polite"></div></article>`;
 }
 
 function renderNumeri(daily, profile, posts, isMock) {
@@ -144,4 +202,5 @@ function renderNumeri(daily, profile, posts, isMock) {
     numeriCard(weeks, 'saved', 'Salvataggi', sui),
     numeriCard(weeks, 'comments', 'Commenti', sui),
   ].join('');
+  numeriWireDays(grid, daily, posts);
 }
