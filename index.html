@@ -24,7 +24,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-  <link rel="stylesheet" href="index.css?v=20270104">
+  <link rel="stylesheet" href="index.css?v=20270101_numeri">
 </head>
 <body>
 
@@ -105,17 +105,9 @@
       <span class="material-symbols-rounded">calendar_month</span>
       <span class="tab-label">Calendario</span>
     </button>
-    <button class="tab-btn" data-tab="summary" onclick="tabSwitch(this)" role="tab">
+    <button class="tab-btn" data-tab="numeri" onclick="tabSwitch(this)" role="tab">
       <span class="material-symbols-rounded">dashboard</span>
-      <span class="tab-label">Summary</span>
-    </button>
-    <button class="tab-btn" data-tab="performance" onclick="tabSwitch(this)" role="tab">
-      <span class="material-symbols-rounded">bar_chart</span>
-      <span class="tab-label">Performance</span>
-    </button>
-    <button class="tab-btn" data-tab="contentlab" onclick="tabSwitch(this)" role="tab">
-      <span class="material-symbols-rounded">science</span>
-      <span class="tab-label">Content Lab</span>
+      <span class="tab-label">Numeri</span>
     </button>
     <button class="tab-btn" data-tab="intelligence" onclick="tabSwitch(this)" role="tab">
       <span class="material-symbols-rounded">manage_search</span>
@@ -135,436 +127,13 @@
     </button>
   </nav>
 
-  <!-- TAB: SUMMARY (daily action + funnel + KPI) -->
-  <section class="section" data-tab="summary" style="margin-bottom:0;">
-
-  <!-- DAILY ACTION (Feature #9) -->
-  <div class="daily-action">
-    <div class="daily-action-head">
-      <div class="daily-action-title">
-        <span class="material-symbols-rounded">target</span>
-        Cosa fare oggi
-      </div>
-      <div class="daily-action-now" id="dailyActionNow">—</div>
+  <!-- TAB: NUMERI (solo KPI) -->
+  <section class="section" data-tab="numeri">
+    <div class="kn-head">
+      <h1>Instagram</h1>
+      <p id="knPeriod"></p>
     </div>
-    <div class="daily-action-list" id="dailyActionList">
-      <div class="daily-action-item tip">
-        <span class="daily-action-emoji">⏳</span>
-        <div class="daily-action-text">
-          <div class="daily-action-headline">Caricamento suggerimenti…</div>
-          <div class="daily-action-body">Sto analizzando i tuoi dati per generare le azioni del giorno.</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- FUNNEL BAR -->
-  <div class="funnel-bar">
-    <div class="funnel-step">
-      <span class="funnel-step-label">Reach totale periodo</span>
-      <span class="funnel-step-value" id="fb-reach">—</span>
-      <span class="funnel-step-conv">100% · base</span>
-      <span class="funnel-step-arrow"><span class="material-symbols-rounded">arrow_forward</span></span>
-    </div>
-    <div class="funnel-step">
-      <span class="funnel-step-label">Interazioni totali</span>
-      <span class="funnel-step-value" id="fb-engaged">—</span>
-      <span class="funnel-step-conv" id="fb-engaged-conv">—</span>
-      <span class="funnel-step-arrow"><span class="material-symbols-rounded">arrow_forward</span></span>
-    </div>
-    <div class="funnel-step">
-      <span class="funnel-step-label">Nuovi follower netti</span>
-      <span class="funnel-step-value" id="fb-follow">—</span>
-      <span class="funnel-step-conv" id="fb-follow-conv">—</span>
-      <span class="funnel-step-arrow" id="fb-follow-arrow" style="display:none;"><span class="material-symbols-rounded">arrow_forward</span></span>
-    </div>
-    <div class="funnel-step warn" id="fb-subscribers-step" style="display:none;">
-      <span class="funnel-step-label">Iscritti paganti</span>
-      <span class="funnel-step-value" id="fb-subscribers">—</span>
-      <span class="funnel-step-conv" id="fb-subscribers-conv">—</span>
-    </div>
-  </div>
-
-  <!-- KPI BAND (Modifica #1: 5 KPI con varianze 7gg + 30gg) -->
-  <div class="kpi-band" id="kpiBand">
-    <div class="kpi">
-      <div class="kpi-label">👥 Follower</div>
-      <div class="kpi-value" id="k-followers">—</div>
-      <div class="kpi-target" id="k-followers-target">🎯 —</div>
-      <div class="kpi-deltas">
-        <div class="kpi-delta-row current">
-          <span class="kpi-delta-label">
-            <span class="wk-tag">WK corr.</span>
-            <span class="wk-dates" id="k-followers-wk1-dates">—</span>
-          </span>
-          <span class="kpi-delta-abs" id="k-followers-wk1-abs">—</span>
-          <span class="kpi-delta-val" id="k-followers-wk1-delta">—</span>
-        </div>
-        <div class="kpi-delta-row previous">
-          <span class="kpi-delta-label">
-            <span class="wk-tag">WK prec.</span>
-            <span class="wk-dates" id="k-followers-wk2-dates">—</span>
-          </span>
-          <span class="kpi-delta-abs" id="k-followers-wk2-abs">—</span>
-          <span class="kpi-delta-val" id="k-followers-wk2-delta">—</span>
-        </div>
-      </div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">📈 Reach</div>
-      <div class="kpi-value accent" id="k-reach">—</div>
-      <div class="kpi-target" id="k-reach-target">🎯 —</div>
-      <div class="kpi-target" id="k-reach-views" style="margin-top:4px;"></div>
-      <div class="kpi-deltas">
-        <div class="kpi-delta-row current">
-          <span class="kpi-delta-label">
-            <span class="wk-tag">WK corr.</span>
-            <span class="wk-dates" id="k-reach-wk1-dates">—</span>
-          </span>
-          <span class="kpi-delta-abs" id="k-reach-wk1-abs">—</span>
-          <span class="kpi-delta-val" id="k-reach-wk1-delta">—</span>
-        </div>
-        <div class="kpi-delta-row previous">
-          <span class="kpi-delta-label">
-            <span class="wk-tag">WK prec.</span>
-            <span class="wk-dates" id="k-reach-wk2-dates">—</span>
-          </span>
-          <span class="kpi-delta-abs" id="k-reach-wk2-abs">—</span>
-          <span class="kpi-delta-val" id="k-reach-wk2-delta">—</span>
-        </div>
-      </div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">⚡ Interazioni</div>
-      <div class="kpi-value" id="k-int">—</div>
-      <div class="kpi-target" id="k-int-target">🎯 —</div>
-      <div class="kpi-deltas">
-        <div class="kpi-delta-row current">
-          <span class="kpi-delta-label">
-            <span class="wk-tag">WK corr.</span>
-            <span class="wk-dates" id="k-int-wk1-dates">—</span>
-          </span>
-          <span class="kpi-delta-abs" id="k-int-wk1-abs">—</span>
-          <span class="kpi-delta-val" id="k-int-wk1-delta">—</span>
-        </div>
-        <div class="kpi-delta-row previous">
-          <span class="kpi-delta-label">
-            <span class="wk-tag">WK prec.</span>
-            <span class="wk-dates" id="k-int-wk2-dates">—</span>
-          </span>
-          <span class="kpi-delta-abs" id="k-int-wk2-abs">—</span>
-          <span class="kpi-delta-val" id="k-int-wk2-delta">—</span>
-        </div>
-      </div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">💬 ER medio</div>
-      <div class="kpi-value" id="k-er">—</div>
-      <div class="kpi-target" id="k-er-target">🎯 —</div>
-      <div class="kpi-deltas">
-        <div class="kpi-delta-row current">
-          <span class="kpi-delta-label">
-            <span class="wk-tag">WK corr.</span>
-            <span class="wk-dates" id="k-er-wk1-dates">—</span>
-          </span>
-          <span class="kpi-delta-abs" id="k-er-wk1-abs">—</span>
-          <span class="kpi-delta-val" id="k-er-wk1-delta">—</span>
-        </div>
-        <div class="kpi-delta-row previous">
-          <span class="kpi-delta-label">
-            <span class="wk-tag">WK prec.</span>
-            <span class="wk-dates" id="k-er-wk2-dates">—</span>
-          </span>
-          <span class="kpi-delta-abs" id="k-er-wk2-abs">—</span>
-          <span class="kpi-delta-val" id="k-er-wk2-delta">—</span>
-        </div>
-      </div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">🔁 Shareability</div>
-      <div class="kpi-value" id="k-share">—</div>
-      <div class="kpi-target" id="k-share-target">🎯 —</div>
-      <div class="kpi-deltas">
-        <div class="kpi-delta-row current">
-          <span class="kpi-delta-label">
-            <span class="wk-tag">WK corr.</span>
-            <span class="wk-dates" id="k-share-wk1-dates">—</span>
-          </span>
-          <span class="kpi-delta-abs" id="k-share-wk1-abs">—</span>
-          <span class="kpi-delta-val" id="k-share-wk1-delta">—</span>
-        </div>
-        <div class="kpi-delta-row previous">
-          <span class="kpi-delta-label">
-            <span class="wk-tag">WK prec.</span>
-            <span class="wk-dates" id="k-share-wk2-dates">—</span>
-          </span>
-          <span class="kpi-delta-abs" id="k-share-wk2-abs">—</span>
-          <span class="kpi-delta-val" id="k-share-wk2-delta">—</span>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="glossary">
-    <div class="glossary-title"><span class="material-symbols-rounded">help</span>Cosa significano i KPI</div>
-    <dl>
-      <dt>👥 Follower</dt><dd> = numero totale di account che seguono il profilo · target +50/settimana per profili in crescita.</dd>
-      <dt>📈 Reach</dt><dd> = persone uniche che hanno visto un contenuto nel periodo · misura quanto sei visibile.</dd>
-      <dt>⚡ Interazioni</dt><dd> = somma di like, commenti, save, share · misura quanto sei coinvolgente.</dd>
-      <dt>💬 ER medio (Engagement Rate)</dt><dd> = media degli ER dei singoli post (interazioni / reach di ogni post) · benchmark fantacalcio 3-5%. Stessa logica degli strumenti di mercato.</dd>
-      <dt>🔁 Shareability</dt><dd> = share / reach × 100 · indica quanto i contenuti vengono inoltrati nei gruppi (es. WhatsApp delle leghe). Target Instagram 1%.</dd>
-      <dt>🎯 Target</dt><dd> = soglia di riferimento calcolata sul profilo: verde se raggiunto, rosso se sotto il 50%.</dd>
-    </dl>
-  </div>
-
-  </section><!-- /tab-summary -->
-
-  <!-- FOLLOWER ANALYSIS -->
-  <section class="section" data-tab="performance">
-    <div class="section-head">
-      <div><div class="section-eyebrow">📅 Evoluzione</div><div class="section-title">Settimana per settimana</div></div>
-      <div class="section-meta live">Live · trend reale</div>
-    </div>
-    <div class="weeks-grid" id="weeksGrid"></div>
-    <div class="glossary">
-      <div class="glossary-title"><span class="material-symbols-rounded">help</span>Come leggere le settimane</div>
-      <dl>
-        <dt>WK1, WK2…</dt><dd> = settimane di calendario (lunedì → domenica). ★ TOP segna la settimana con reach più alta. La card "WK in corso" è la settimana che contiene oggi: ha dati parziali e non è confrontabile finché non si completa la domenica. L'ER di ogni settimana è calcolato sulle interazioni e sulla reach dei contenuti pubblicati in quei giorni.</dd>
-        <dt>WK corr. e WK prec.</dt><dd> = nei KPI in alto, sono le ultime 2 settimane con le loro date precise. Il delta ↑↓ accanto a ogni riga confronta sempre quella settimana con la <strong>settimana precedente</strong>: la riga "WK corr." con la settimana di prima, la riga "WK prec." con la settimana ancora prima.</dd>
-      </dl>
-    </div>
-  </section>
-
-  <section class="section" data-tab="performance">
-    <div class="section-head">
-      <div><div class="section-eyebrow">👥 Crescita</div><div class="section-title">Analisi follower</div></div>
-      <div class="section-meta live">Live · dati giornalieri</div>
-    </div>
-    <div class="panel">
-      <div class="panel-title"><span class="material-symbols-rounded">group_add</span>Crescita follower</div>
-      <div class="panel-sub">Saldo netto follower al giorno · ultimi 30 giorni</div>
-      <div style="display:grid;grid-template-columns:1fr;gap:14px;margin:16px 0;">
-        <div style="background:var(--bg-elev-2);padding:18px;border-radius:8px;text-align:center;">
-          <div style="font-size:11px;color:var(--ink-mute);text-transform:uppercase;letter-spacing:0.06em;font-weight:600;margin-bottom:6px;">Nuovi follower netti</div>
-          <div style="font-size:34px;font-weight:700;color:var(--pos);font-variant-numeric:tabular-nums;" id="follNew">—</div>
-          <div style="font-size:10px;color:var(--ink-mute);margin-top:4px;">somma del saldo giornaliero · ultimi 30gg</div>
-        </div>
-      </div>
-      <div style="height:180px;position:relative;margin-top:12px;">
-        <canvas id="chartFollowers"></canvas>
-      </div>
-      <div class="glossary" style="margin-top:14px;">
-        <div class="glossary-title"><span class="material-symbols-rounded">help</span>Come leggere</div>
-        <dl>
-          <dt>Nuovi follower netti</dt><dd> = saldo netto giornaliero dei follower (follows_and_unfollows di Instagram), sommato sui 30 giorni. È la crescita reale del profilo.</dd>
-          <dt>Perché non mostriamo gli unfollow?</dt><dd> = l'API di Instagram non fornisce gli unfollow come dato separato: restituisce solo il saldo netto (entrati meno usciti) di ogni giorno. Stimare le uscite per sottrazione darebbe sempre ~0, quindi mostriamo solo il dato reale.</dd>
-        </dl>
-      </div>
-    </div>
-  </section>
-
-  <!-- WEEKS (Modifica #2: settimane con date GG/MM) -->
-
-
-  <!-- REACH CURVE + PUBBLICO -->
-  <section class="section" data-tab="performance">
-    <div class="section-head">
-      <div><div class="section-eyebrow">📊 Performance temporale</div><div class="section-title">Curva reach &amp; pubblico</div></div>
-      <div class="section-meta live">Live · Meta API</div>
-    </div>
-    <div class="panel-grid two-col">
-      <div class="panel">
-        <div class="panel-title"><span class="material-symbols-rounded">show_chart</span>Reach giornaliera</div>
-        <div class="panel-sub" id="reachPanelSub">Periodo dati disponibili</div>
-        <div class="chart-wrap h-260"><canvas id="chartReach"></canvas></div>
-      </div>
-      <div class="panel">
-        <div class="panel-title"><span class="material-symbols-rounded">diversity_3</span>Pubblico</div>
-        <div class="panel-sub" id="demoSub">Demografia reale · Meta</div>
-        <div id="demoContent">
-          <div class="demo-section">
-            <div class="demo-section-title">Genere</div>
-            <div class="demo-row"><span class="demo-label">Maschi</span><div class="demo-track"><div class="demo-fill" style="width:100%"></div></div><span class="demo-val">95,2%</span></div>
-            <div class="demo-row"><span class="demo-label">Femmine</span><div class="demo-track"><div class="demo-fill" style="width:5.1%"></div></div><span class="demo-val">4,8%</span></div>
-          </div>
-          <div class="demo-section">
-            <div class="demo-section-title">Età</div>
-            <div class="demo-row"><span class="demo-label">18–24</span><div class="demo-track"><div class="demo-fill" style="width:36%"></div></div><span class="demo-val">14,7%</span></div>
-            <div class="demo-row"><span class="demo-label">25–34</span><div class="demo-track"><div class="demo-fill" style="width:100%"></div></div><span class="demo-val">41,2%</span></div>
-            <div class="demo-row"><span class="demo-label">35–44</span><div class="demo-track"><div class="demo-fill" style="width:78%"></div></div><span class="demo-val">32,1%</span></div>
-            <div class="demo-row"><span class="demo-label">45+</span><div class="demo-track"><div class="demo-fill" style="width:25%"></div></div><span class="demo-val">10,2%</span></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ORARI ATTIVITÀ FOLLOWER (Meta online_followers) — appare solo se disponibile -->
-  <section class="section" data-tab="performance" id="onlineFollowersSection" style="display:none;">
-    <div class="section-head">
-      <div><div class="section-eyebrow">🕐 Quando sono online</div><div class="section-title">Orari di attività dei follower</div></div>
-      <div class="section-meta live">Live · Meta</div>
-    </div>
-    <div class="panel">
-      <div class="panel-title"><span class="material-symbols-rounded">schedule</span>Follower online per ora del giorno</div>
-      <div class="panel-sub">Media degli ultimi giorni · usa questi orari per pianificare i post</div>
-      <div class="chart-wrap h-260"><canvas id="chartOnline"></canvas></div>
-    </div>
-  </section>
-
-  <!-- ULTIMI 5 POST con toggle collab -->
-  <section class="section" data-tab="performance">
-    <div class="section-head">
-      <div><div class="section-eyebrow">🆕 Recenti</div><div class="section-title">Ultimi 5 contenuti pubblicati</div></div>
-      <div class="section-meta live">Live · marca i collab dei profeta</div>
-    </div>
-    <div class="latest-list" id="latestList"></div>
-  </section>
-
-  <!-- KPI PER SINGOLO POST: follower e visite al profilo -->
-  <section class="section" data-tab="performance">
-    <div class="section-head">
-      <div><div class="section-eyebrow">🎯 Conversione</div><div class="section-title">KPI per singolo post</div></div>
-      <div class="section-meta live">Live · Meta API</div>
-    </div>
-    <div class="panel">
-      <div class="panel-title"><span class="material-symbols-rounded">person_add</span>Follower e visite al profilo</div>
-      <div class="panel-sub">Immagini e caroselli, dal più recente. Per i reel Instagram non fornisce questi due dati.</div>
-      <div class="table-responsive post-kpi-scroll">
-        <table class="lab-fmt-table post-kpi-table">
-          <thead>
-            <tr>
-              <th>Data</th>
-              <th>Formato</th>
-              <th>Contenuto</th>
-              <th class="num">Reach</th>
-              <th class="num" title="Follower ottenuti dal post">Follower</th>
-              <th class="num" title="Visite al profilo partite dal post">Visite profilo</th>
-              <th class="num" title="Follower ottenuti ogni 1.000 persone raggiunte">Foll. / 1.000</th>
-            </tr>
-          </thead>
-          <tbody id="postKpiBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <!-- TOP CONTENUTI 3 COL IMG/CAROUSEL/REELS (Modifica #4) -->
-  <section class="section" data-tab="performance">
-    <div class="section-head">
-      <div><div class="section-eyebrow">🏆 Top contenuti</div><div class="section-title">I migliori per formato</div></div>
-      <div class="section-meta live">Live · top 5 per formato</div>
-    </div>
-    <div class="top-cols" id="topCols"></div>
-  </section>
-
-  <!-- CONTENT LAB -->
-  <section class="section" data-tab="contentlab">
-    <div class="section-head">
-      <div><div class="section-eyebrow">🔬 Content lab</div><div class="section-title">Cosa funziona, quando pubblicare</div></div>
-      <div class="section-meta live" id="contentLabMeta">Live</div>
-    </div>
-    <div class="lab-grid-3">
-      <div class="lab-stat"><div class="lab-stat-label">Reach mediana profilo</div><div class="lab-stat-value accent" id="labMedian">—</div><div class="lab-stat-sub">Soglia per giudicare un post</div></div>
-      <div class="lab-stat"><div class="lab-stat-label">ER medio profilo</div><div class="lab-stat-value" id="labErAvg">—</div><div class="lab-stat-sub">Benchmark nicchia: 1-3%</div></div>
-      <div class="lab-stat"><div class="lab-stat-label">Top post · Performance Index</div><div class="lab-stat-value pos" id="labTopPi">—</div><div class="lab-stat-sub" id="labTopPiSub">Best vs mediana</div></div>
-    </div>
-
-    <div class="panel-grid equal">
-      <div class="panel">
-        <div class="panel-title" style="justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-          <span style="display: flex; align-items: center; gap: 8px;">
-            <span class="material-symbols-rounded">category</span>Performance media per formato
-          </span>
-          <div class="wow-toggle">
-            <button class="wow-btn active" data-period="all" id="wowAll">Tutto</button>
-            <button class="wow-btn" data-period="wow" id="wowDelta">vs WK prec.</button>
-          </div>
-        </div>
-        <div class="panel-sub">📊 Valori medi per singolo post · n = numero post analizzati</div>
-        <div class="table-responsive">
-          <table class="lab-fmt-table">
-            <thead>
-              <tr>
-                <th>Formato</th>
-                <th class="num" title="Numero di post nel campione">n=</th>
-                <th class="num" title="Reach media per singolo post">Reach</th>
-                <th class="num" title="Visualizzazioni medie per singolo post">Visual</th>
-                <th class="num" title="Engagement Rate medio">ER</th>
-                <th class="num" title="Save medi per post">Save</th>
-                <th class="num" title="Share medi per post">Share</th>
-                <th class="num" title="Commenti medi per post">Comm</th>
-              </tr>
-            </thead>
-            <tbody id="fmtTable"></tbody>
-          </table>
-        </div>
-      </div>
-      <div class="panel">
-        <div class="panel-title"><span class="material-symbols-rounded">donut_large</span>Composizione engagement</div>
-        <div class="panel-sub" id="mixSub">— interazioni totali</div>
-        <div class="lab-mix" id="mixBar"></div>
-        <div class="lab-mix-legend" id="mixLegend"></div>
-      </div>
-    </div>
-
-    <!-- SLOTS: top performer del profilo + da testare + benchmark esterni -->
-    <div class="panel" style="margin-top:20px;">
-      <div class="panel-title"><span class="material-symbols-rounded">schedule</span>Quando pubblicare</div>
-      <div class="panel-sub">I tuoi dati + benchmark dal settore (Sprout Social, Metricool, Hootsuite 2026)</div>
-      <div class="heatmap-wrap">
-        <div class="heatmap" id="heatmap"></div>
-      </div>
-      <div class="heatmap-legend">
-        <span><i class="hl-top"></i>Top performer (dai tuoi dati, PI ≥ 1×)</span>
-        <span><i class="hl-test"></i>Da testare (consigliato dal benchmark)</span>
-        <span><i class="hl-under"></i>Testato, sotto media</span>
-        <span><i class="hl-bad"></i>Sconsigliato</span>
-      </div>
-      <div style="margin-top:16px; padding:14px 16px; background: rgba(90,174,240,0.06); border-left: 2px solid var(--info); border-radius: 0 8px 8px 0;">
-        <div style="font-size:11px; color: var(--info); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-          <span class="material-symbols-rounded" style="font-size: 14px;">public</span>Benchmark Instagram 2026 — punto di partenza per gli slot mai testati
-        </div>
-        <div style="font-size: 12px; color: var(--ink-soft); line-height: 1.6;">
-          Dalla ricerca incrociata Sprout Social, Metricool e Hootsuite 2026 emergono <strong style="color:var(--ink);">2 finestre prime time</strong>: <strong style="color:var(--ink);">mattino tardi 10–13</strong> e <strong style="color:var(--ink);">tardo pomeriggio 15–18</strong>. I picchi di engagement si concentrano <strong style="color:var(--ink);">martedì e giovedì</strong> (in media +16% vs altri giorni), seguiti dal mercoledì 10–12. Audience B2C tech-sportiva come la tua: alta attività in pausa pranzo (12–14) e dopo-lavoro (18–20). Domenica meno prevedibile, sabato funziona solo 9–13. <strong style="color:var(--ink);">Lunedì-mercoledì mattina</strong> e <strong style="color:var(--ink);">martedì/giovedì 15–18</strong> sono gli slot più promettenti che il tuo profilo non ha ancora testato.
-        </div>
-      </div>
-    </div>
-
-    <!-- PI LIST con titoli -->
-    <div class="panel" style="margin-top:20px;">
-      <div class="panel-title" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <span style="display:flex;align-items:center;gap:8px;">
-          <span class="material-symbols-rounded">stacked_bar_chart</span>Performance Index — tutti i post
-        </span>
-        <select id="piMonthFilter" style="background:var(--bg-elev-2);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:6px 10px;font-family:var(--font-mono);font-size:12px;cursor:pointer;max-width:100%;">
-          <option value="all">Tutti i mesi</option>
-        </select>
-      </div>
-      <div class="panel-sub" id="piSub">Reach del post / reach mediana profilo</div>
-      <div id="piList"></div>
-    </div>
-
-    <!-- CONVERSIONE REACH → FOLLOWER (#3) -->
-    <div class="panel" style="margin-top:20px;">
-      <div class="panel-title"><span class="material-symbols-rounded">trending_up</span>Reach → Follower · la reach diventa crescita?</div>
-      <div class="panel-sub">Correlazione per giornata fra reach totale e follower netti guadagnati. Per il dato del singolo post usa «KPI per singolo post» nella tab Performance.</div>
-      <div class="conv-kpis" id="convKpis"></div>
-      <div id="convList" style="margin-top:6px;"></div>
-      <div class="section-note" style="margin-top:14px;">
-        ℹ️ <strong>Come leggere</strong> — L'efficienza è <strong>follower netti ogni 1.000 di reach</strong>, calcolata sui giorni in cui hai pubblicato. Confrontala nel tempo: se sale, i tuoi contenuti convertono meglio. È una correlazione di giornata, non il merito del singolo post: i follower per post (immagini e caroselli) sono nella tab Performance.
-      </div>
-    </div>
-    <div class="glossary">
-      <div class="glossary-title"><span class="material-symbols-rounded">help</span>Cosa significano i termini del Content Lab</div>
-      <dl>
-        <dt>📊 PI (Performance Index)</dt><dd> = reach del post / reach mediana del profilo. Sopra 1× = sopra la media, sotto 1× = sotto media. ★ Top performer = post con PI ≥ 1,5×.</dd>
-        <dt>🧮 Reach mediana profilo</dt><dd> = valore "medio reale" che divide a metà tutti i post. Più affidabile della media aritmetica perché non influenzato dai picchi virali.</dd>
-        <dt>🎯 Top performer</dt><dd> = slot giorno+fascia oraria in cui hai pubblicato post con PI ≥ 1× (sopra mediana). Da replicare.</dd>
-        <dt>🧪 Slot da testare</dt><dd> = giorni+fasce orarie mai sperimentate. Prioritizzati su base benchmark esterno (mattine feriali, martedì/giovedì pomeriggio).</dd>
-        <dt>🔥/❄️ Indicatori formato</dt><dd> = best (verde) e weak (grigio) per la metrica nella tabella per formato.</dd>
-      </dl>
-    </div>
+    <div class="kn-grid" id="knGrid"></div>
   </section>
 
 
@@ -1329,10 +898,6 @@
         <span id="stYt">YouTube · verifica…</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-soft);">
-        <span class="material-symbols-rounded" style="font-size:16px;color:var(--pos);">check_circle</span>
-        <span id="stDemo">Demografia · verifica…</span>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-soft);">
         <span class="material-symbols-rounded" style="font-size:16px;" id="stCloudIcon">cloud_upload</span>
         <span id="stCloud" style="flex:1;">Cloudinary (video &gt;45MB) · verifica…</span>
         <button type="button" onclick="calOpenCloudinarySettings()" style="background:none;border:1px solid var(--line-strong);color:var(--ink-soft);border-radius:6px;padding:3px 9px;font-size:11px;font-family:var(--font-mono);cursor:pointer;">Configura</button>
@@ -1360,13 +925,14 @@
   <script src="js/02-instagram-publish.js?v=20261224_20slide" defer></script>
   <script src="js/03-kpi.js?v=20261106_rev" defer></script>
   <script src="js/04-subscribers.js?v=20261210_sec" defer></script>
-  <script src="js/05-insights.js?v=20261210_sec" defer></script>
+  <script src="js/05-insights.js?v=20270101_numeri" defer></script>
   <script src="js/06-calendar.js?v=20261221_approva" defer></script>
   <script src="js/07-analytics.js?v=20261210_sec" defer></script>
-  <script src="js/08-main.js?v=20261204_postkpi" defer></script>
+  <script src="js/08-main.js?v=20270101_numeri" defer></script>
   <script src="js/09-aste.js?v=20261106_rev" defer></script>
   <script src="js/10-profit.js?v=20261210_sec2" defer></script>
   <script src="js/11-concorrenti.js?v=20270104" defer></script>
+  <script src="js/12-numeri.js?v=20270101_numeri" defer></script>
   <script>
     // Registrazione PWA: se il browser non la supporta, l'app funziona lo
     // stesso come sempre — 'Add to Home Screen' è un bonus, non un requisito.

@@ -600,9 +600,6 @@ function tabSwitch(btn) {
   btn.setAttribute('tabindex', '0');
   document.querySelectorAll(`section[data-tab="${tabId}"]`).forEach(s => s.classList.add('tab-active'));
   if (typeof updateFreshnessLabels === 'function') updateFreshnessLabels();
-  if (tabId === 'performance' && CACHED && CACHED.period) {
-    renderReachChart(CACHED.period);
-  }
   if (tabId === 'calendario') {
     if (typeof loadGoogleApis === 'function') loadGoogleApis(); // carica subito gli script Google se non già fatto
     calRender();

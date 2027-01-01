@@ -106,12 +106,6 @@ async function init(opts) {
         return { error: true };
       });
 
-    const demoPromise = fetchCachedBackend('/api/instagram?type=demographics', 'cache_ig_demo')
-      .catch(e => {
-        console.warn('Dati demografici non disponibili:', e);
-        return null;
-      });
-
     const subPromise = savedSecret
       ? fetchWithRetry(`${BACKEND_BASE}/api/subscribers`, { headers: { 'X-Publish-Secret': savedSecret } })
           .then(res => res.ok ? res.json() : (res.status === 401 ? { unauthorized: true } : { error: true }))
@@ -173,44 +167,10 @@ async function init(opts) {
     ytRender();
     loadingProgress(55);
 
-    // === FASE 3: Rendering KPI e grafici ===
-    loadingStep('render', 'Calcolo KPI e grafici…');
-    const validPosts = posts.filter(p =>
-      (p.media_reach != null && p.media_reach > 0) ||
-      (p.media_engagement != null && p.media_engagement > 0) ||
-      (p.media_like_count != null && p.media_like_count > 0)
-    );
-    const ctx = renderKPIs(daily, profile, validPosts, ig.views_total_30d || 0);
-    if (ctx) {
-      CACHED.period = ctx.period;
-      renderWeeks(ctx.period, validPosts);
-      renderReachChart(ctx.period);
-      renderFollowerAnalysis(daily);
-    }
-    renderLatest(validPosts);
-    renderPostKpi(validPosts);
-    renderTopPostsByFormat(validPosts);
-    renderFormatTable(validPosts);
-    renderEngagementMix(validPosts);
-    renderPiList(validPosts);
-    renderConversion(CACHED.daily, validPosts);
-    renderSlots(validPosts);
-    setupWowToggle(validPosts);
-    renderDailyActions(daily, validPosts, profile);
-    loadingDone('render', `KPI e grafici pronti · ${validPosts.length} post analizzati`);
-    loadingProgress(75);
-
-    // === FASE 4: Dati demografici ===
-    loadingStep('demo', 'Caricamento demografia e orari…');
-    const demo = await demoPromise;
-    if (demo) {
-      window.CACHED_DEMO = demo;
-      renderDemographics(demo);
-      renderOnlineFollowers(demo);
-      loadingDone('demo', 'Dati demografici e orari attivi');
-    } else {
-      loadingWarn('demo', 'Dati demografici non disponibili');
-    }
+    // === FASE 3: Rendering KPI ===
+    loadingStep('render', 'Calcolo KPI…');
+    renderNumeri(daily, profile, posts, isMockIg);
+    loadingDone('render', `KPI pronti · ${posts.length} post analizzati`);
     loadingProgress(92);
 
     // === FASE 5: Dati iscritti (SWR cache per rendering istantaneo 0ms) ===
@@ -270,24 +230,6 @@ async function init(opts) {
       loadingStep('error', 'Errore connessione backend: ' + e.message.slice(0, 60), 'error');
       loadingFinish(false);
     }
-  }
-}
-
-// Aggiunge "· agg. Xfa" al badge di ogni tab in base a quando i suoi dati
-// sono stati scaricati l'ultima volta (timestamp di cache di fetchCachedBackend).
-const _FRESH_MAP = {
-  performance: 'cache_ig_insights',
-  contentlab: 'cache_ig_insights',
-};
-function updateFreshnessLabels() {
-  for (const [tab, key] of Object.entries(_FRESH_MAP)) {
-    // solo il PRIMO badge "Live" della tab (le sottosezioni ne hanno diversi)
-    const el = document.querySelector(`section[data-tab="${tab}"] .section-meta.live`);
-    if (!el) continue;
-    if (!el.dataset.base) el.dataset.base = el.textContent.trim().replace(/ · agg\. .*$/, '');
-    const age = (typeof cacheAge === 'function') ? cacheAge(key) : null;
-    const rel = age ? (typeof relTime === 'function' ? relTime(age) : '') : '';
-    el.textContent = rel ? `${el.dataset.base} · agg. ${rel}` : el.dataset.base;
   }
 }
 
@@ -382,13 +324,10 @@ document.getElementById('btnConfig').addEventListener('click', () => {
   // Aggiorno gli indicatori di stato in base ai dati già caricati
   const stIg = document.getElementById('stIg');
   const stYt = document.getElementById('stYt');
-  const stDemo = document.getElementById('stDemo');
   if (stIg) stIg.textContent = (CACHED && CACHED.profile && CACHED.profile.followers_count)
     ? `Instagram · attivo (${numIt(CACHED.profile.followers_count)} follower)` : 'Instagram · nessun dato';
   if (stYt) stYt.textContent = (window.ytPublishedVideos && window.ytPublishedVideos.length)
     ? `YouTube · attivo (${window.ytPublishedVideos.length} video)` : 'YouTube · nessun dato';
-  if (stDemo) stDemo.textContent = (window.CACHED_DEMO && window.CACHED_DEMO.available)
-    ? 'Demografia · attiva' : 'Demografia · in attesa di Meta';
 
   // Stato Cloudinary (era un badge fisso in barra, ora vive solo qui)
   if (typeof updateNavCloudinaryBadge === 'function') updateNavCloudinaryBadge();
@@ -442,9 +381,6 @@ document.getElementById('btnShareClose').addEventListener('click', () => documen
 document.getElementById('modalShare').addEventListener('click', (e) => { if (e.target.id === 'modalShare') document.getElementById('modalShare').classList.remove('show'); });
 
 document.addEventListener('DOMContentLoaded', () => { init(); });
-
-// Tiene aggiornato il "· agg. Xfa" dei badge di sezione mentre la app resta aperta.
-setInterval(() => { if (typeof updateFreshnessLabels === 'function') updateFreshnessLabels(); }, 30000);
 
 // ============================================================================
 // PULL-TO-REFRESH (PWA mobile) — trascina verso il basso dalla cima per

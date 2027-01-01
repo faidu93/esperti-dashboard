@@ -2156,3 +2156,29 @@ a.conc-titolo:hover { color: var(--accent-bright); }
 .conc-menu { display: flex; gap: 8px; flex: 1 1 300px; justify-content: flex-end; }
 .conc-menu select { flex: 1 1 0; min-width: 0; max-width: 220px; height: 46px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); color: var(--ink-soft); font: 600 13px var(--font-body); cursor: pointer; }
 @media (max-width: 900px) { .conc-barra .conc-schede { max-width: none; } .conc-menu select { max-width: none; } }
+
+/* ── Scheda Numeri ─────────────────────────────────────────────── */
+.kn-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 20px; }
+.kn-head h1 { font-size: 20px; font-weight: 600; }
+.kn-head p { font-size: 14px; color: var(--ink-soft); }
+.kn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: #242935; border-block: 1px solid #242935; font-variant-numeric: tabular-nums; }
+.kn-tile { display: flex; flex-direction: column; background: var(--bg); padding: 28px 28px 20px; min-width: 0; }
+.kn-tile h2 { font-size: 14px; font-weight: 600; }
+.kn-sub { font-size: 13px; color: var(--ink-soft); }
+.kn-value { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; font-size: 52px; font-weight: 600; letter-spacing: -.035em; line-height: 1.15; margin-top: 10px; }
+.kn-delta { font-size: 15px; letter-spacing: 0; color: var(--ink-soft); }
+.kn-delta.up { color: var(--pos); }
+.kn-delta.down { color: var(--neg); }
+.kn-bars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; list-style: none; margin: auto 0 0; padding: 18px 0 0; }
+.kn-bars li { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 104px; }
+.kn-bars b { font-size: 12px; font-weight: 500; color: var(--ink-soft); margin-bottom: 4px; }
+.kn-bars i { width: 100%; max-width: 40px; background: #4a5263; border-radius: 4px 4px 0 0; }
+.kn-bars span { width: 100%; text-align: center; white-space: nowrap; font-size: 11px; color: var(--ink-soft); border-top: 1px solid #4a5263; padding-top: 6px; }
+.kn-bars li.now b, .kn-bars li.now span { color: var(--ink); font-weight: 700; }
+.kn-bars li.now i { background: var(--accent); }
+.kn-empty { grid-column: 1 / -1; background: var(--bg); padding: 40px 0; color: var(--ink-soft); }
+@media (max-width: 860px) {
+  .kn-grid { grid-template-columns: 1fr 1fr; }
+  .kn-tile { padding: 18px 10px 14px; }
+  .kn-value { font-size: 34px; gap: 8px; }
+}
