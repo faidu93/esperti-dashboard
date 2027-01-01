@@ -2230,3 +2230,35 @@ a.kn-info-post span { text-decoration: underline; text-decoration-color: var(--i
   .kn-week i { border-radius: 2px 2px 0 0; }
   .kn-info-post { min-height: 40px; }
 }
+
+/* Iscritti: tre riquadri */
+@media (min-width: 900px) { #subKpiBand { grid-template-columns: repeat(3, 1fr); } }
+
+/* Aste: totali della stagione e tabella */
+.aste-totali { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.aste-tot { background: var(--bg-elev-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.aste-tot span { display: block; font-size: 12px; color: var(--ink-soft); }
+.aste-tot b { display: block; margin-top: 4px; font-size: 26px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.aste-tot b.pos, .aste-table .pos { color: var(--pos); }
+.aste-tot b.acc, .aste-table .acc { color: var(--accent); }
+.aste-table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; }
+.aste-table th, .aste-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.aste-table th { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.aste-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.aste-table .live { text-align: center; }
+.aste-table .live input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent); }
+.aste-table .data { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.aste-table .data span { font-weight: 400; color: var(--ink-mute); }
+.aste-table .data small { display: none; font-weight: 400; font-size: 11px; color: var(--ink-mute); }
+.aste-table tr.manca { background: rgba(240, 147, 61, 0.08); }
+.aste-table tr.err td { color: var(--neg); }
+.aste-note { font-size: 12px; color: var(--ink-mute); padding: 16px 0; text-align: center; }
+.aste-warn { font-size: 12px; color: var(--neg); border: 1px solid var(--neg); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+.aste-foot { font-size: 11px; color: var(--ink-mute); margin-top: 8px; }
+@media (max-width: 640px) {
+  .aste-totali { grid-template-columns: 1fr 1fr; }
+  .aste-tot b { font-size: 22px; }
+  .aste-table .extra { display: none; }
+  .aste-table th, .aste-table td { padding: 8px 4px; }
+  .aste-table .data small { display: block; }
+}

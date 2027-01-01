@@ -118,19 +118,9 @@ function resetSubscribersHTML() {
         <div class="kpi-target">Fatturato complessivo</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">📅 Entrate Oggi</div>
-        <div class="kpi-value" id="sub-today">—</div>
-        <div class="kpi-target">Fatturato giornaliero</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">📈 Entrate Settimana</div>
-        <div class="kpi-value" id="sub-week">—</div>
-        <div class="kpi-target">Lun - Dom corrente</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">📊 Entrate Mese</div>
-        <div class="kpi-value" id="sub-month">—</div>
-        <div class="kpi-target">Mese corrente</div>
+        <div class="kpi-label">🗓️ Ultima iscrizione</div>
+        <div class="kpi-value" id="sub-last">—</div>
+        <div class="kpi-target">Data più recente</div>
       </div>
     </div>
 
@@ -256,55 +246,19 @@ function renderSubscribersKPIs(data) {
   const total = list.length;
   const revenue = list.reduce((acc, s) => acc + (s.amount !== undefined ? s.amount : 15), 0);
   
-  const today = new Date();
-  
-  // 1. Entrate oggi (giornaliero)
-  const dailyRevenue = list.filter(s => {
-    if (!s.date) return false;
-    const d = new Date(s.date);
-    return d.getDate() === today.getDate() &&
-           d.getMonth() === today.getMonth() &&
-           d.getFullYear() === today.getFullYear();
-  }).reduce((acc, s) => acc + (s.amount !== undefined ? s.amount : 15), 0);
-  
-  // 2. Entrate settimana (Lun - Dom corrente)
-  const dayOfWeek = today.getDay();
-  const distanceToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-  const mondayOfThisWeek = new Date(today);
-  mondayOfThisWeek.setDate(today.getDate() - distanceToMonday);
-  mondayOfThisWeek.setHours(0, 0, 0, 0);
-  
-  const sundayOfThisWeek = new Date(mondayOfThisWeek);
-  sundayOfThisWeek.setDate(mondayOfThisWeek.getDate() + 6);
-  sundayOfThisWeek.setHours(23, 59, 59, 999);
-  
-  const weeklyRevenue = list.filter(s => {
-    if (!s.date) return false;
-    const d = new Date(s.date);
-    return d.getTime() >= mondayOfThisWeek.getTime() && d.getTime() <= sundayOfThisWeek.getTime();
-  }).reduce((acc, s) => acc + (s.amount !== undefined ? s.amount : 15), 0);
-  
-  // 3. Entrate mese (mese corrente)
-  const currentMonth = today.getMonth();
-  const currentYear = today.getFullYear();
-  const monthlyRevenue = list.filter(s => {
-    if (!s.date) return false;
-    const d = new Date(s.date);
-    return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
-  }).reduce((acc, s) => acc + (s.amount !== undefined ? s.amount : 15), 0);
+  const ultima = list.reduce((max, s) => {
+    const t = s.date ? new Date(s.date).getTime() : NaN;
+    return t > max ? t : max;
+  }, 0);
   
   // Assegnazione valori agli elementi
   const elTotal = document.getElementById('sub-total');
   const elRevenue = document.getElementById('sub-revenue');
-  const elToday = document.getElementById('sub-today');
-  const elWeek = document.getElementById('sub-week');
-  const elMonth = document.getElementById('sub-month');
+  const elLast = document.getElementById('sub-last');
   
   if (elTotal) elTotal.textContent = total.toLocaleString('it-IT');
   if (elRevenue) elRevenue.textContent = revenue.toLocaleString('it-IT') + ' €';
-  if (elToday) elToday.textContent = dailyRevenue.toLocaleString('it-IT') + ' €';
-  if (elWeek) elWeek.textContent = weeklyRevenue.toLocaleString('it-IT') + ' €';
-  if (elMonth) elMonth.textContent = monthlyRevenue.toLocaleString('it-IT') + ' €';
+  if (elLast) elLast.textContent = ultima ? new Date(ultima).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) : '—';
   
   subFilteredList = [...list];
   subCurrentPage = 1;

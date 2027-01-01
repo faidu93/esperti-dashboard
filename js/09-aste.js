@@ -138,81 +138,83 @@ function toggleAsteYtLive(gid, checked) {
   try { localStorage.setItem(ASTE_YT_LIVE_KEY, JSON.stringify([...s])); } catch (e) {}
 }
 
+// Ordine dalla più recente: i tab hanno solo giorno e mese, la stagione parte ad agosto.
+function astaOrdine(name) {
+  const m = /^(\d{1,2})\s+([A-Za-z]{3})/.exec((name || '').trim());
+  const month = m ? ASTE_MESI_IT[m[2].toLowerCase()] : undefined;
+  if (month === undefined) return 0;
+  return (month >= 7 ? month : month + 12) * 100 + parseInt(m[1], 10);
+}
+
 function renderAsteSummary(rows) {
   const box = document.getElementById('asteSummary');
   if (!box) return;
 
   if (!rows || rows.length === 0) {
-    box.innerHTML = '<div style="font-family:var(--font-mono);font-size:12px;color:var(--ink-mute);padding:16px 0;text-align:center;">Nessuna asta trovata.</div>';
+    box.innerHTML = '<div class="aste-note">Nessuna asta trovata.</div>';
     return;
   }
 
-  const visibleRows = asteFilterMancanti ? rows.filter(r => !r.error && (r.mancanti || 0) > 0) : rows;
-  if (visibleRows.length === 0) {
-    box.innerHTML = '<div style="font-family:var(--font-mono);font-size:12px;color:var(--pos);padding:16px 0;text-align:center;"><span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle;">check_circle</span> Nessuna asta con mancanti — tutte al completo.</div>';
-    return;
-  }
+  // I totali contano sempre tutte le aste; il filtro "mancanti" tocca solo l'elenco.
+  const lette = rows.filter(r => !r.error);
+  const somma = k => lette.reduce((s, r) => s + (r[k] || 0), 0);
+  const euro = n => '€' + n.toLocaleString('it-IT');
+  const totMancanti = somma('mancanti');
+  const filtro = document.getElementById('asteFilterMancanti')?.closest('label');
+  if (filtro) filtro.style.display = totMancanti > 0 ? 'flex' : 'none';
+
+  const tot = (label, value, cls) => `<div class="aste-tot"><span>${label}</span><b${cls ? ` class="${cls}"` : ''}>${value}</b></div>`;
+  const totali = `<div class="aste-totali">
+    ${tot('Aste', lette.length)}
+    ${tot('Partecipanti', somma('count').toLocaleString('it-IT'))}
+    ${tot('Ricavo progetto', euro(somma('progetto')), 'pos')}
+    ${tot('Montepremi', euro(somma('montepremi')))}
+    ${totMancanti > 0 ? tot('Posti mancanti', totMancanti, 'acc') : ''}
+  </div>`;
 
   const asteNonLette = rows.filter(r => r.error);
-  const avvisoParziale = asteNonLette.length ? `<div style="font-family:var(--font-mono);font-size:11.5px;color:var(--neg);border:1px solid var(--neg);border-radius:8px;padding:10px 14px;margin-bottom:12px;">Attenzione: ${asteNonLette.length} aste non lette (${esc(asteNonLette.map(r => r.name).join(', '))}). I totali sotto sono parziali: premi aggiorna per riprovare.</div>` : '';
-  const totMontepremi = visibleRows.reduce((s, r) => s + (r.montepremi || 0), 0);
-  const totProgetto = visibleRows.reduce((s, r) => s + (r.progetto || 0), 0);
-  const totMancanti = visibleRows.reduce((s, r) => s + (r.mancanti || 0), 0);
-  const totEsperti = visibleRows.reduce((s, r) => s + (r.esperti || 0), 0);
+  const avvisoParziale = asteNonLette.length ? `<div class="aste-warn">Attenzione: ${asteNonLette.length} aste non lette (${esc(asteNonLette.map(r => r.name).join(', '))}). I totali sono parziali: premi aggiorna per riprovare.</div>` : '';
+
+  const visibleRows = rows
+    .filter(r => !(asteFilterMancanti && totMancanti > 0) || (!r.error && (r.mancanti || 0) > 0))
+    .sort((a, b) => astaOrdine(b.name) - astaOrdine(a.name));
   const ytLiveSet = getAsteYtLiveSet();
 
   const trs = visibleRows.map(r => {
     if (r.error) {
-      return `<tr style="border-bottom:1px solid var(--line); opacity:0.6;">
-        <td style="padding:8px 10px; color:var(--ink);">${esc(r.name)}</td>
-        <td colspan="7" style="padding:8px 10px; color:var(--neg); font-family:var(--font-mono); font-size:11px;">Errore: ${esc(r.error)}</td>
-      </tr>`;
+      return `<tr class="err"><td>${esc(r.name)}</td><td colspan="7">Errore: ${esc(r.error)}</td></tr>`;
     }
-    const completa = r.mancanti === 0;
-    const isLive = ytLiveSet.has(r.gid);
     const weekday = astaWeekday(r.name);
-    const baseBg = completa ? 'rgba(34,197,94,0.08)' : 'transparent';
-    return `<tr style="border-bottom:1px solid var(--line); background:${baseBg};">
-      <td style="padding:8px 10px; color:var(--ink); font-weight:600;">${weekday ? `<span style="color:var(--ink-mute); font-weight:400;">${weekday}</span> ` : ''}${esc(r.name)}</td>
-      <td style="padding:8px 10px; color:var(--ink-soft); font-family:var(--font-mono); font-size:11px;">${esc(r.modalita || '—')}</td>
-      <td style="padding:8px 10px; text-align:right; font-family:var(--font-mono);">${r.count}${r.maxPosti !== null ? ` / ${r.maxPosti}` : ''}</td>
-      <td style="padding:8px 10px; text-align:right; font-family:var(--font-mono); color:var(--ink-soft);" title="Utenti che pagano solo la quota montepremi, senza sovrapprezzo">${r.esperti !== undefined ? r.esperti : '—'}</td>
-      <td style="padding:8px 10px; text-align:right; font-family:var(--font-mono); font-weight:600; color:${completa ? 'var(--pos)' : 'var(--accent)'};">${r.mancanti !== null ? r.mancanti : '—'}</td>
-      <td style="padding:8px 10px; text-align:right; font-family:var(--font-mono); color:var(--ink-soft);">€${r.montepremi}</td>
-      <td style="padding:8px 10px; text-align:right; font-family:var(--font-mono); font-weight:600; color:var(--pos);">€${r.progetto}</td>
-      <td style="padding:8px 10px; text-align:center;" onclick="event.stopPropagation()">
-        <input type="checkbox" ${isLive ? 'checked' : ''} onchange="toggleAsteYtLive('${r.gid}', this.checked)" style="width:16px; height:16px; cursor:pointer; accent-color: var(--accent);">
-      </td>
+    return `<tr${r.mancanti > 0 ? ' class="manca"' : ''}>
+      <td class="data">${weekday ? `<span>${weekday}</span> ` : ''}${esc(r.name.replace('_', ' '))}<small>${esc(r.modalita || '—')}</small></td>
+      <td class="extra">${esc(r.modalita || '—')}</td>
+      <td class="num">${r.count}${r.maxPosti !== null ? ` / ${r.maxPosti}` : ''}</td>
+      <td class="num extra">${r.esperti !== undefined ? r.esperti : '—'}</td>
+      ${totMancanti > 0 ? `<td class="num acc">${r.mancanti !== null ? r.mancanti : '—'}</td>` : ''}
+      <td class="num extra">${euro(r.montepremi)}</td>
+      <td class="num pos">${euro(r.progetto)}</td>
+      <td class="live"><input type="checkbox" aria-label="In diretta su YouTube: ${esc(r.name)}" ${ytLiveSet.has(r.gid) ? 'checked' : ''} onchange="toggleAsteYtLive('${r.gid}', this.checked)"></td>
     </tr>`;
   }).join('');
 
   box.innerHTML = `
     ${avvisoParziale}
-    <table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:left;">
+    ${totali}
+    <table class="aste-table">
       <thead>
-        <tr style="border-bottom:1px solid var(--line); color:var(--ink-soft); font-family:var(--font-mono); font-size:10px; text-transform:uppercase;">
-          <th style="padding:8px 10px; font-weight:600;">Data</th>
-          <th style="padding:8px 10px; font-weight:600;">Tipo</th>
-          <th style="padding:8px 10px; font-weight:600; text-align:right;">Partecipanti</th>
-          <th style="padding:8px 10px; font-weight:600; text-align:right;" title="Utenti che pagano solo la quota montepremi, senza sovrapprezzo">Esperti</th>
-          <th style="padding:8px 10px; font-weight:600; text-align:right;">Mancanti</th>
-          <th style="padding:8px 10px; font-weight:600; text-align:right;" title="Va ridistribuito al vincitore dell'asta">Montepremi</th>
-          <th style="padding:8px 10px; font-weight:600; text-align:right;" title="I 5€ extra dei soci normali — questo è il vero guadagno">Ricavo progetto</th>
-          <th style="padding:8px 10px; font-weight:600; text-align:center;" title="Va in diretta sul canale YouTube — spunta manuale">📺 Live YT</th>
+        <tr>
+          <th>Data</th>
+          <th class="extra">Tipo</th>
+          <th class="num">Iscritti</th>
+          <th class="num extra" title="Utenti che pagano solo la quota montepremi, senza sovrapprezzo">Esperti</th>
+          ${totMancanti > 0 ? '<th class="num">Mancanti</th>' : ''}
+          <th class="num extra" title="Va ridistribuito al vincitore dell'asta">Montepremi</th>
+          <th class="num" title="I 5€ extra dei soci normali — questo è il vero guadagno">Ricavo</th>
+          <th class="live" title="Va in diretta sul canale YouTube — spunta manuale">Live YT</th>
         </tr>
       </thead>
       <tbody>${trs}</tbody>
-      <tfoot>
-        <tr style="border-top:2px solid var(--line-strong); font-weight:700;">
-          <td colspan="3" style="padding:10px; color:var(--ink);">Totale</td>
-          <td style="padding:10px; text-align:right; font-family:var(--font-mono); color:var(--ink-soft);">${totEsperti}</td>
-          <td style="padding:10px; text-align:right; font-family:var(--font-mono); color:var(--accent);">${totMancanti}</td>
-          <td style="padding:10px; text-align:right; font-family:var(--font-mono); color:var(--ink-soft);">€${totMontepremi}</td>
-          <td style="padding:10px; text-align:right; font-family:var(--font-mono); color:var(--pos);">€${totProgetto}</td>
-          <td></td>
-        </tr>
-      </tfoot>
     </table>
-    <div style="font-family:var(--font-mono); font-size:10.5px; color:var(--ink-mute); margin-top:8px;">Ogni quota si divide in <strong>montepremi</strong> (fino a 20€, va al vincitore dell'asta) e <strong>ricavo progetto</strong> (l'eccedenza — 5€ per i soci normali, 0€ per gli esperti). "Mancanti" è il numero di posti/quote ancora da versare — non un importo, perché non sappiamo se saranno esperti o soci normali.</div>
+    <div class="aste-foot">Ogni quota si divide in <strong>montepremi</strong> (fino a 20€, va al vincitore dell'asta) e <strong>ricavo progetto</strong> (l'eccedenza: 5€ per i soci normali, 0€ per gli esperti).</div>
   `;
 }
