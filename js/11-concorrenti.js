@@ -114,17 +114,20 @@ function concorrentiElenco(contenuti) {
   const righe = gruppi[concorrentiVista]
     .filter((c) => !concorrentiArgomento || concorrentiTema(c.testo) === concorrentiArgomento)
     .sort((a, b) => valore(b) - valore(a));
-  const temi = [['', 'Tutti', gruppi[concorrentiVista].length],
-    ...[...conteggi].sort((a, b) => b[1] - a[1]).map(([t, n]) => [t, t, n])].map(([k, nome, n]) =>
-    `<button type="button" data-argomento="${k}" aria-pressed="${k === concorrentiArgomento}">${nome} <small>${n}</small></button>`).join('');
   const schede = Object.entries(CONCORRENTI_VISTE).map(([k, v]) =>
     `<button type="button" data-vista="${k}" aria-pressed="${k === concorrentiVista}">${v.nome} <span>${gruppi[k].length}</span></button>`).join('');
-  const chip = ordini.map(([k, nome]) =>
-    `<button type="button" data-ordina="${k}" aria-pressed="${k === concorrentiOrdine}">${nome}</button>`).join('');
-  return `<div class="conc-schede" role="group" aria-label="Tipo di contenuto">${schede}</div>
-    <div class="conc-ordina" role="group" aria-label="Argomento"><span>Argomento</span>${temi}</div>
-    <div class="conc-ordina" role="group" aria-label="Ordina per"><span>Ordina per</span>${chip}</div>
-    <p class="conc-legenda">La resa confronta il contenuto con il solito di quella pagina nello stesso formato: ×2 è il doppio. <b>In verde da ×1,5.</b></p>
+  const opzione = (k, nome, scelto) => `<option value="${esc(k)}"${k === scelto ? ' selected' : ''}>${esc(nome)}</option>`;
+  const temi = [opzione('', 'Tutti gli argomenti', concorrentiArgomento),
+    ...[...conteggi].sort((a, b) => b[1] - a[1]).map(([t, n]) => opzione(t, `${t} (${n})`, concorrentiArgomento))].join('');
+  const ordine = ordini.map(([k, nome]) => opzione(k, `Ordina: ${nome.toLowerCase()}`, concorrentiOrdine)).join('');
+  return `<div class="conc-barra">
+      <div class="conc-schede" role="group" aria-label="Tipo di contenuto">${schede}</div>
+      <div class="conc-menu">
+        <select data-argomento aria-label="Argomento">${temi}</select>
+        <select data-ordina aria-label="Ordina per">${ordine}</select>
+      </div>
+    </div>
+    <p class="conc-legenda">Resa ×2 = il doppio del solito di quella pagina, nello stesso formato. <b>In verde da ×1,5.</b></p>
     ${righe.length ? `<ul class="conc-lista ${concorrentiVista}">${righe.map(concorrentiRiga).join('')}</ul>` : concorrentiNota(vista.vuoto)}`;
 }
 
@@ -132,16 +135,16 @@ function concorrentiDisegna() {
   const { pagine, report } = concorrentiDati;
   const chip = pagine.map((p) => `<span class="conc-pagina">@${esc(p)}<button type="button" data-togli="${esc(p)}" aria-label="Togli ${esc(p)}">×</button></span>`).join('');
   const aperte = concorrentiBox().querySelector('details')?.open ? ' open' : '';
-  let corpo = concorrentiNota('Nessun report ancora: premi «Aggiorna ora».');
+  let corpo = concorrentiNota('Nessun report ancora: premi «Aggiorna».');
   let quando = '';
   if (report) {
-    quando = `Ultimi ${report.giorni} giorni. Aggiornato il ${new Date(report.creato).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+    quando = `Ultimi ${report.giorni} giorni · aggiornato il ${new Date(report.creato).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
     corpo = report.errori.map((e) => `<div class="conc-errore">⚠ @${esc(e.nome)} non letta: ${esc(e.errore)}</div>`).join('')
       + (report.contenuti.length ? concorrentiElenco(report.contenuti) : concorrentiNota('Nessun contenuto in questi giorni.'));
   }
   concorrentiBox().innerHTML = `<div class="conc-testa">
-      <div>${esc(quando)}</div>
-      <button type="button" class="cal-btn" data-aggiorna>Aggiorna ora</button>
+      <span>${esc(quando)}</span>
+      <button type="button" data-aggiorna><span class="material-symbols-rounded" aria-hidden="true">refresh</span>Aggiorna</button>
     </div>${corpo}
     <details class="conc-seguite"${aperte}><summary>Pagine seguite (${pagine.length})</summary>
       <div class="conc-pagine-elenco">${chip}</div>
@@ -161,18 +164,23 @@ document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && ev.target.id === 'concorrentiNuova') concorrentiBox().querySelector('[data-aggiungi]').click();
 });
 
+document.addEventListener('change', (ev) => {
+  const menu = ev.target.closest('#concorrentiBox select');
+  if (!menu) return;
+  const quale = 'ordina' in menu.dataset ? 'ordina' : 'argomento';
+  if (quale === 'ordina') concorrentiOrdine = menu.value; else concorrentiArgomento = menu.value;
+  concorrentiDisegna();
+  concorrentiBox().querySelector(`select[data-${quale}]`)?.focus({ preventScroll: true });
+});
+
 document.addEventListener('click', async (ev) => {
   if (ev.target.closest('.tab-btn[data-tab="intelligence"]')) return concorrentiCarica();
   const b = ev.target.closest('#concorrentiBox button');
   if (!b) return;
-  const scelta = b.dataset.vista ? 'vista' : b.dataset.ordina ? 'ordina' : 'argomento' in b.dataset ? 'argomento' : '';
-  if (scelta) {
-    const valore = b.dataset[scelta];
-    if (scelta === 'vista') concorrentiVista = valore;
-    else if (scelta === 'ordina') concorrentiOrdine = valore;
-    else concorrentiArgomento = valore;
+  if (b.dataset.vista) {
+    concorrentiVista = b.dataset.vista;
     concorrentiDisegna();
-    concorrentiBox().querySelector(`[data-${scelta}="${valore}"]`)?.focus({ preventScroll: true });
+    concorrentiBox().querySelector(`[data-vista="${concorrentiVista}"]`)?.focus({ preventScroll: true });
     return;
   }
   b.disabled = true;
