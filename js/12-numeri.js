@@ -1,5 +1,6 @@
 // ============================================================================
-// js/12-numeri.js — Scheda «Numeri»: sei KPI Instagram sulle ultime 4 settimane.
+// js/12-numeri.js — Scheda «Numeri»: sei KPI Instagram sulle ultime 4 settimane
+// (grafico grande della copertura giornaliera + cinque riquadri).
 // Una «settimana» sono 7 giorni completi; l'ultima finisce con l'ultimo giorno
 // disponibile prima di oggi.
 // Dipendenze: nessuna (usa solo i dati passati da init()).
@@ -65,25 +66,58 @@ function numeriWeeks(daily, posts, today) {
   });
 }
 
-function numeriTile(weeks, key, title, sub) {
+function numeriPill(cur, prev) {
+  if (cur == null || prev == null) return '';
+  const d = cur - prev;
+  if (d === 0) return '<span class="kn-pill">uguale</span>';
+  return `<span class="kn-pill ${d > 0 ? 'up' : 'down'}" aria-label="${d > 0 ? 'in più' : 'in meno'}: ${numeriFmt(Math.abs(d))}">${d > 0 ? '▲' : '▼'} ${numeriFmt(Math.abs(d))}</span>`;
+}
+
+// Quattro barre, una per settimana; l'altezza è relativa alla settimana migliore
+function numeriBars(weeks, key) {
   const values = weeks.map(w => w[key]);
-  const cur = values[3];
-  const prev = values[2];
-  let delta = '';
-  if (cur != null && prev != null) {
-    const d = cur - prev;
-    delta = d === 0
-      ? '<span class="kn-delta">uguale</span>'
-      : `<span class="kn-delta ${d > 0 ? 'up' : 'down'}" aria-label="${d > 0 ? 'in più' : 'in meno'}: ${numeriFmt(Math.abs(d))}">${d > 0 ? '▲' : '▼'} ${numeriFmt(Math.abs(d))}</span>`;
-  }
   const max = Math.max(1, ...values.map(v => v || 0));
-  const bars = weeks.map((w, i) => {
+  return '<ol class="kn-bars">' + weeks.map((w, i) => {
     const v = values[i];
-    const h = v ? Math.max(3, Math.round(v / max * 64)) : 0;
-    return `<li class="${i === 3 ? 'now' : ''}"><b>${v == null ? '—' : numeriFmt(v)}</b><i style="height:${h}px"></i><span>${numeriRange(w.from, w.to, true)}</span></li>`;
+    const h = v ? Math.max(3, v / max * 100) : 0;
+    return `<li class="${i === 3 ? 'now' : ''}"><div><b>${v == null ? '—' : numeriFmt(v)}</b><i style="height:${h.toFixed(1)}%"></i></div><span>${numeriRange(w.from, w.to, true)}</span></li>`;
+  }).join('') + '</ol>';
+}
+
+function numeriCard(weeks, key, title, sub, extra) {
+  const cur = weeks[3][key];
+  return `<article class="kn-card${extra ? ' ' + extra : ''}"><h2>${title}</h2><p class="kn-sub">${sub}</p>` +
+    `<p class="kn-value">${cur == null ? '—' : numeriFmt(cur)}${numeriPill(cur, weeks[2][key])}</p>${numeriBars(weeks, key)}</article>`;
+}
+
+// Grafico grande: le persone raggiunte ogni giorno, con la media di ogni settimana
+function numeriHero(weeks, daily) {
+  const reach = new Map(daily.map(d => [d.date, d.reach || 0]));
+  const days = weeks.map(w => [0, 1, 2, 3, 4, 5, 6].map(n => numeriShift(w.from, n)));
+  const max = Math.max(1, ...days.flat().map(d => reach.get(d) || 0));
+  const unit = Math.pow(10, Math.floor(Math.log10(max / 3)));
+  const step = [1, 2, 2.5, 3, 4, 5, 10].map(m => m * unit).find(s => s * 3 >= max);
+  const top = step * 3;
+  const pct = v => (v / top * 100).toFixed(2);
+
+  const lines = [0, 1, 2, 3].map(n => `<u style="bottom:${pct(step * n)}%"><span>${numeriFmt(step * n)}</span></u>`).join('');
+  const cols = weeks.map((w, i) => {
+    const bars = days[i].map(day => {
+      if (!reach.has(day)) return '<i></i>';
+      const v = reach.get(day);
+      const d = new Date(day + 'T12:00:00');
+      return `<i style="height:${pct(v)}%" title="${d.getDate()} ${NUMERI_MESI[d.getMonth()]}: ${numeriFmt(v)} persone"></i>`;
+    }).join('');
+    const avg = w.reachDay == null ? '' : `<s style="bottom:${pct(w.reachDay)}%"><b>${numeriFmt(w.reachDay)}</b></s>`;
+    return `<div class="kn-week${i === 3 ? ' now' : ''}">${bars}${avg}</div>`;
   }).join('');
-  return `<article class="kn-tile"><h2>${title}</h2><p class="kn-sub">${sub}</p>` +
-    `<p class="kn-value">${cur == null ? '—' : numeriFmt(cur)}${delta}</p><ol class="kn-bars">${bars}</ol></article>`;
+  const labels = weeks.map((w, i) => `<span class="${i === 3 ? 'now' : ''}">${numeriRange(w.from, w.to, true)}</span>`).join('');
+
+  const cur = weeks[3].reachDay;
+  return '<article class="kn-card kn-hero"><h2>Persone raggiunte al giorno</h2>' +
+    '<p class="kn-sub">Ultime 4 settimane; la linea tratteggiata è la media della settimana</p>' +
+    `<p class="kn-value">${cur == null ? '—' : numeriFmt(cur)}${numeriPill(cur, weeks[2].reachDay)}<small>di media</small></p>` +
+    `<div class="kn-plot">${lines}<div class="kn-weeks">${cols}</div></div><div class="kn-axis">${labels}</div></article>`;
 }
 
 function renderNumeri(daily, profile, posts, isMock) {
@@ -103,11 +137,11 @@ function renderNumeri(daily, profile, posts, isMock) {
   const sui = now.posts === 1 ? 'sul post della settimana' : `sui ${now.posts} post della settimana`;
   const total = profile && profile.followers_count;
   grid.innerHTML = [
-    numeriTile(weeks, 'followers', 'Nuovi follower', total ? `${numeriFmt(total)} in totale` : 'nella settimana'),
-    numeriTile(weeks, 'reachDay', 'Persone raggiunte al giorno', 'media della settimana'),
-    numeriTile(weeks, 'reachPost', 'Persone raggiunte per post', 'il post tipico'),
-    numeriTile(weeks, 'shares', 'Condivisioni', sui),
-    numeriTile(weeks, 'saved', 'Salvataggi', sui),
-    numeriTile(weeks, 'comments', 'Commenti', sui),
+    numeriHero(weeks, daily),
+    numeriCard(weeks, 'followers', 'Nuovi follower', total ? `${numeriFmt(total)} in totale` : 'nella settimana', 'kn-follow'),
+    numeriCard(weeks, 'reachPost', 'Persone raggiunte per post', 'il post tipico'),
+    numeriCard(weeks, 'shares', 'Condivisioni', sui),
+    numeriCard(weeks, 'saved', 'Salvataggi', sui),
+    numeriCard(weeks, 'comments', 'Commenti', sui),
   ].join('');
 }
