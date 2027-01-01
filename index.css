@@ -2083,3 +2083,22 @@ body {
   .lab-fmt-table.post-kpi-table th:nth-child(4), .lab-fmt-table.post-kpi-table td:nth-child(4),
   .lab-fmt-table.post-kpi-table th:nth-child(7), .lab-fmt-table.post-kpi-table td:nth-child(7) { display: none; }
 }
+
+/* Report concorrenti Instagram (tab Competitor) */
+.conc-tab { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.conc-tab th, .conc-tab td { padding: 8px 4px; border-bottom: 1px solid var(--line); text-align: right; width: 64px; }
+.conc-tab th:first-child, .conc-tab td:first-child { width: auto; text-align: left; }
+.conc-tab th, .conc-tab th button { font-family: var(--font-mono); font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--ink-mute); }
+.conc-tab th button { background: none; border: 0; padding: 0; cursor: pointer; }
+.conc-tab td { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
+.conc-tab td:first-child { font-family: inherit; font-size: 13px; }
+.conc-tab td:first-child a, .conc-tab td:first-child span, .conc-tab small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.conc-tab td:first-child a { color: inherit; font-weight: 600; text-decoration: none; }
+.conc-tab small { font-size: 11px; color: var(--ink-mute); white-space: normal; }
+.conc-tab tr.bene { background: rgba(46, 160, 67, 0.14); }
+.conc-tab tr.bene td:last-child { font-weight: 700; color: #2ea043; }
+@media (max-width: 600px) {
+  .conc-tab th, .conc-tab td { width: 40px; padding: 8px 2px; }
+  .conc-tab td { font-size: 11px; }
+  .conc-tab th button { font-size: 9px; }
+}
