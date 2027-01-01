@@ -1,7 +1,7 @@
 // ============================================================================
-// js/12-numeri.js — Scheda «Numeri»: sette KPI Instagram sulle ultime 4 settimane
-// (grafico grande della copertura giornaliera, «Efficienza dei contenuti» e
-// cinque riquadri).
+// js/12-numeri.js — Scheda «Numeri»: i KPI Instagram sulle ultime settimane
+// («Efficienza dei contenuti», copertura giornaliera, cinque riquadri e
+// hook dei reel).
 // Una «settimana» sono 7 giorni completi; l'ultima finisce con l'ultimo giorno
 // disponibile prima di oggi.
 // Dipendenze: nessuna (usa solo i dati passati da init()).
@@ -107,8 +107,25 @@ function numeriCard(weeks, key, title, sub, extra) {
     `<p class="kn-value">${cur == null ? '—' : numeriFmt(cur)}${numeriPill(cur, weeks[2][key])}</p>${numeriBars(weeks, key)}</article>`;
 }
 
-// Il numero chiave: la settimana contro «il solito», cioè gli ultimi post caricati
-function numeriEffCard(weeks, posts) {
+const numeriEff1 = p => ((p.media_saved || 0) + (p.media_shares || 0) + (p.media_comments_count || 0)) / p.media_reach * 1000;
+
+// Fino a 8 settimane di efficienza, quante ne coprono i post caricati
+function numeriEffWeeks(posts, last) {
+  const oldest = posts.map(p => numeriDay(new Date(p.timestamp))).sort()[0];
+  return [7, 6, 5, 4, 3, 2, 1, 0].map(back => {
+    const to = numeriShift(last, -7 * back);
+    const from = numeriShift(to, -6);
+    const list = posts.filter(p => {
+      const day = numeriDay(new Date(p.timestamp));
+      return p.media_reach > 0 && day >= from && day <= to;
+    });
+    return { from, to, list, value: numeriEfficacia(list) };
+  }).filter(w => oldest && w.to >= oldest);
+}
+
+// Il numero chiave, in cima: la settimana contro «il solito» (gli ultimi post
+// caricati) e l'andamento delle settimane in un grafico a linea
+function numeriEffCard(weeks, posts, effWeeks) {
   const cur = weeks[3].efficacia;
   const prev = weeks[2].efficacia;
   const solito = numeriEfficacia(posts);
@@ -118,11 +135,109 @@ function numeriEffCard(weeks, posts) {
     const testo = verso === 'up' ? '▲ sopra il tuo solito' : verso === 'down' ? '▼ sotto il tuo solito' : 'come il tuo solito';
     pill = `<span class="kn-pill ${verso}">${testo}</span>`;
   }
-  const note = [solito == null ? '' : `di solito ${numeriDec(solito)}`, prev == null ? '' : `la settimana prima ${numeriDec(prev)}`].filter(Boolean).join(', ');
-  return '<article class="kn-card kn-eff"><div><h2>Efficienza dei contenuti</h2>' +
+
+  const top = Math.max(1, solito || 0, ...effWeeks.map(w => w.value || 0)) * 1.2;
+  const n = effWeeks.length;
+  const x = i => (i + .5) / n * 100;
+  const y = v => 100 - v / top * 100;
+  const pts = effWeeks.map((w, i) => (w.value == null ? null : [x(i), y(w.value)])).filter(Boolean);
+  const line = pts.map(p => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
+  const area = pts.length ? `${pts[0][0].toFixed(2)},100 ${line} ${pts[pts.length - 1][0].toFixed(2)},100` : '';
+  const dots = effWeeks.map((w, i) => {
+    const now = i === n - 1 ? ' now' : '';
+    const label = `${numeriRange(w.from, w.to)}: ${w.value == null ? 'nessun post' : numeriDec(w.value)}`;
+    const dot = w.value == null ? '' : `<span class="kn-eff-dot" style="top:${y(w.value).toFixed(2)}%"><b>${numeriDec(w.value)}</b></span>`;
+    return `<button type="button" class="kn-eff-col${now}" data-week="${i}" aria-label="${label}">${dot}</button>`;
+  }).join('');
+  const labels = effWeeks.map((w, i) => {
+    const d = new Date(w.to + 'T12:00:00');
+    return `<span class="${i === n - 1 ? 'now' : ''}">${d.getDate()} ${NUMERI_MESI[d.getMonth()].slice(0, 3)}</span>`;
+  }).join('');
+  const media = solito == null ? '' : `<s style="top:${y(solito).toFixed(2)}%"></s>`;
+
+  return '<article class="kn-card kn-eff"><div class="kn-eff-head"><h2>Efficienza dei contenuti</h2>' +
     '<p class="kn-sub">Su 1.000 persone raggiunte, quante salvano, condividono o commentano</p>' +
-    `<p class="kn-value">${cur == null ? '—' : numeriDec(cur)}${pill}</p><p class="kn-sub">${note}</p></div>` +
-    `${numeriBars(weeks, 'efficacia', numeriDec)}</article>`;
+    `<p class="kn-value">${cur == null ? '—' : numeriDec(cur)}${pill}</p>` +
+    `<p class="kn-sub">${prev == null ? '' : `la settimana prima ${numeriDec(prev)}`}</p></div>` +
+    '<div class="kn-eff-chart"><div class="kn-eff-plot">' +
+    `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="${area}"/><polyline points="${line}"/></svg>` +
+    `${media}<div class="kn-eff-cols">${dots}</div></div><div class="kn-eff-axis">${labels}</div>` +
+    `<p class="kn-sub">Un punto a settimana (data dell’ultimo giorno)${solito == null ? '' : `; la riga tratteggiata è il tuo solito, ${numeriDec(solito)}`}</p></div>` +
+    '<div class="kn-info kn-eff-info" aria-live="polite"><p class="kn-info-none">Tocca una settimana per vedere i post migliori</p></div></article>';
+}
+
+// Riga di un post con il suo valore, usata sotto il grafico e negli hook
+function numeriEl(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function numeriPostLink(p, cls) {
+  const link = /^https:\/\//.test(p.media_permalink || '');
+  const row = numeriEl(link ? 'a' : 'div', cls);
+  if (link) { row.href = p.media_permalink; row.target = '_blank'; row.rel = 'noopener'; }
+  return row;
+}
+
+const numeriTitle = p => (p.media_caption || '').trim().split('\n')[0] || 'Post senza testo';
+
+function numeriWireEff(grid, effWeeks) {
+  const info = grid.querySelector('.kn-eff-info');
+  const cols = [...grid.querySelectorAll('.kn-eff-col')];
+  cols.forEach(btn => btn.addEventListener('click', () => {
+    const w = effWeeks[Number(btn.dataset.week)];
+    cols.forEach(b => b.classList.toggle('on', b === btn));
+    const head = numeriEl('p', 'kn-info-day');
+    head.append(numeriEl('strong', '', numeriRange(w.from, w.to)), w.value == null ? '' : ` · ${numeriDec(w.value)} su 1.000`);
+    const rows = [...w.list].sort((a, b) => numeriEff1(b) - numeriEff1(a)).map(p => {
+      const row = numeriPostLink(p, 'kn-info-post');
+      row.append(numeriEl('span', '', numeriTitle(p)), numeriEl('b', '', numeriDec(numeriEff1(p))));
+      return row;
+    });
+    info.replaceChildren(head, ...(rows.length ? rows : [numeriEl('p', 'kn-info-none', 'Nessun post quella settimana')]));
+  }));
+}
+
+// Hook dei reel: quanti restano oltre i primi 3 secondi, dal migliore al peggiore
+function numeriHooks(grid, posts) {
+  const reels = posts.filter(p => p.media_type === 'REELS' && p.media_skip_rate != null)
+    .map(p => ({ p, stay: Math.round(100 - p.media_skip_rate) }))
+    .sort((a, b) => b.stay - a.stay);
+  if (!reels.length) return;
+  const stays = reels.map(r => r.stay).sort((a, b) => a - b);
+  const m = Math.floor(stays.length / 2);
+  const solito = Math.round(stays.length % 2 ? stays[m] : (stays[m - 1] + stays[m]) / 2);
+
+  const card = numeriEl('article', 'kn-card kn-hooks');
+  card.append(numeriEl('h2', '', 'Hook dei reel'),
+    numeriEl('p', 'kn-sub', `Quanti restano oltre i primi 3 secondi, sugli ultimi ${reels.length} reel. Di solito ${solito}%; la riga chiara è il tuo solito. È una stima di Instagram.`));
+  const list = numeriEl('ol', 'kn-hook-list');
+  reels.forEach(({ p, stay }) => {
+    const li = numeriEl('li', stay >= solito ? 'good' : '');
+    const row = numeriPostLink(p, 'kn-hook');
+    const img = numeriEl('img', 'kn-hook-img');
+    img.alt = '';
+    img.loading = 'lazy';
+    if (/^https:\/\//.test(p.media_thumbnail || '')) img.src = p.media_thumbnail;
+    const body = numeriEl('div', 'kn-hook-body');
+    const d = new Date(p.timestamp);
+    const meta = [`${d.getDate()} ${NUMERI_MESI[d.getMonth()]}`, `${numeriFmt(p.media_reach)} raggiunte`];
+    if (p.media_watch_ms > 0) meta.push(`visto in media ${Math.round(p.media_watch_ms / 1000)} s`);
+    const bar = numeriEl('div', 'kn-hook-bar');
+    const fill = numeriEl('i');
+    fill.style.width = `${stay}%`;
+    const mark = numeriEl('u');
+    mark.style.left = `${solito}%`;
+    bar.append(fill, mark);
+    body.append(numeriEl('span', 'kn-hook-title', numeriTitle(p)), bar, numeriEl('span', 'kn-sub', meta.join(', ')));
+    row.append(img, body, numeriEl('b', 'kn-hook-value', `${stay}%`));
+    li.append(row);
+    list.append(li);
+  });
+  card.append(list);
+  grid.append(card);
 }
 
 function numeriDayName(day) {
@@ -133,7 +248,7 @@ function numeriDayName(day) {
 // Tocco (o mouse) su un giorno del grafico: persone raggiunte e post usciti quel giorno
 let numeriPicked = null;
 function numeriWireDays(grid, daily, posts) {
-  const info = grid.querySelector('.kn-info');
+  const info = grid.querySelector('.kn-hero .kn-info');
   const days = [...grid.querySelectorAll('button.kn-day')];
   if (!info || !days.length) return;
   const el = (tag, cls, text) => {
@@ -229,14 +344,17 @@ function renderNumeri(daily, profile, posts, isMock) {
   period.textContent = `${numeriRange(now.from, now.to)}, rispetto alla settimana prima`;
   const sui = now.posts === 1 ? 'sul post della settimana' : `sui ${now.posts} post della settimana`;
   const total = profile && profile.followers_count;
+  const effWeeks = numeriEffWeeks(posts, weeks[3].to);
   grid.innerHTML = [
+    numeriEffCard(weeks, posts, effWeeks),
     numeriHero(weeks, daily),
     numeriCard(weeks, 'followers', 'Nuovi follower', total ? `${numeriFmt(total)} in totale` : 'nella settimana', 'kn-follow'),
-    numeriEffCard(weeks, posts),
     numeriCard(weeks, 'reachPost', 'Persone raggiunte per post', 'il post tipico'),
     numeriCard(weeks, 'shares', 'Condivisioni', sui),
     numeriCard(weeks, 'saved', 'Salvataggi', sui),
     numeriCard(weeks, 'comments', 'Commenti', sui),
   ].join('');
   numeriWireDays(grid, daily, posts);
+  numeriWireEff(grid, effWeeks);
+  numeriHooks(grid, posts);
 }
