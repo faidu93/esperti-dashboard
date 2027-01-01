@@ -1,6 +1,7 @@
 // ============================================================================
-// js/12-numeri.js — Scheda «Numeri»: sei KPI Instagram sulle ultime 4 settimane
-// (grafico grande della copertura giornaliera + cinque riquadri).
+// js/12-numeri.js — Scheda «Numeri»: sette KPI Instagram sulle ultime 4 settimane
+// (grafico grande della copertura giornaliera, «Efficienza dei contenuti» e
+// cinque riquadri).
 // Una «settimana» sono 7 giorni completi; l'ultima finisce con l'ultimo giorno
 // disponibile prima di oggi.
 // Dipendenze: nessuna (usa solo i dati passati da init()).
@@ -40,6 +41,21 @@ function numeriMedian(values) {
   return Math.round(s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2);
 }
 
+// Efficienza: quante persone su 1.000 raggiunte salvano, condividono o commentano
+// (i like restano fuori). Si prende il post tipico (mediana), con un decimale.
+function numeriEfficacia(posts) {
+  const v = posts.filter(p => p.media_reach > 0)
+    .map(p => ((p.media_saved || 0) + (p.media_shares || 0) + (p.media_comments_count || 0)) / p.media_reach * 1000)
+    .sort((a, b) => a - b);
+  if (!v.length) return null;
+  const m = Math.floor(v.length / 2);
+  return Math.round((v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2) * 10) / 10;
+}
+
+function numeriDec(n) {
+  return n.toFixed(1).replace('.', ',');
+}
+
 function numeriWeeks(daily, posts, today) {
   const last = daily.map(d => d.date).filter(d => d < today).sort().pop();
   if (!last) return null;
@@ -56,6 +72,7 @@ function numeriWeeks(daily, posts, today) {
     return {
       from, to,
       posts: week.length,
+      efficacia: numeriEfficacia(week),
       followers: complete ? sum(days, 'follower_count_1d') : null,
       reachDay: complete ? Math.round(sum(days, 'reach') / days.length) : null,
       reachPost: numeriMedian(week.map(p => p.media_reach).filter(v => v > 0)),
@@ -74,13 +91,13 @@ function numeriPill(cur, prev) {
 }
 
 // Quattro barre, una per settimana; l'altezza è relativa alla settimana migliore
-function numeriBars(weeks, key) {
+function numeriBars(weeks, key, fmt = numeriFmt) {
   const values = weeks.map(w => w[key]);
   const max = Math.max(1, ...values.map(v => v || 0));
   return '<ol class="kn-bars">' + weeks.map((w, i) => {
     const v = values[i];
     const h = v ? Math.max(3, v / max * 100) : 0;
-    return `<li class="${i === 3 ? 'now' : ''}"><div><b>${v == null ? '—' : numeriFmt(v)}</b><i style="height:${h.toFixed(1)}%"></i></div><span>${numeriRange(w.from, w.to, true)}</span></li>`;
+    return `<li class="${i === 3 ? 'now' : ''}"><div><b>${v == null ? '—' : fmt(v)}</b><i style="height:${h.toFixed(1)}%"></i></div><span>${numeriRange(w.from, w.to, true)}</span></li>`;
   }).join('') + '</ol>';
 }
 
@@ -88,6 +105,24 @@ function numeriCard(weeks, key, title, sub, extra) {
   const cur = weeks[3][key];
   return `<article class="kn-card${extra ? ' ' + extra : ''}"><h2>${title}</h2><p class="kn-sub">${sub}</p>` +
     `<p class="kn-value">${cur == null ? '—' : numeriFmt(cur)}${numeriPill(cur, weeks[2][key])}</p>${numeriBars(weeks, key)}</article>`;
+}
+
+// Il numero chiave: la settimana contro «il solito», cioè gli ultimi post caricati
+function numeriEffCard(weeks, posts) {
+  const cur = weeks[3].efficacia;
+  const prev = weeks[2].efficacia;
+  const solito = numeriEfficacia(posts);
+  let pill = '';
+  if (cur != null && solito != null) {
+    const verso = cur > solito ? 'up' : cur < solito ? 'down' : '';
+    const testo = verso === 'up' ? '▲ sopra il tuo solito' : verso === 'down' ? '▼ sotto il tuo solito' : 'come il tuo solito';
+    pill = `<span class="kn-pill ${verso}">${testo}</span>`;
+  }
+  const note = [solito == null ? '' : `di solito ${numeriDec(solito)}`, prev == null ? '' : `la settimana prima ${numeriDec(prev)}`].filter(Boolean).join(', ');
+  return '<article class="kn-card kn-eff"><div><h2>Efficienza dei contenuti</h2>' +
+    '<p class="kn-sub">Su 1.000 persone raggiunte, quante salvano, condividono o commentano</p>' +
+    `<p class="kn-value">${cur == null ? '—' : numeriDec(cur)}${pill}</p><p class="kn-sub">${note}</p></div>` +
+    `${numeriBars(weeks, 'efficacia', numeriDec)}</article>`;
 }
 
 function numeriDayName(day) {
@@ -197,6 +232,7 @@ function renderNumeri(daily, profile, posts, isMock) {
   grid.innerHTML = [
     numeriHero(weeks, daily),
     numeriCard(weeks, 'followers', 'Nuovi follower', total ? `${numeriFmt(total)} in totale` : 'nella settimana', 'kn-follow'),
+    numeriEffCard(weeks, posts),
     numeriCard(weeks, 'reachPost', 'Persone raggiunte per post', 'il post tipico'),
     numeriCard(weeks, 'shares', 'Condivisioni', sui),
     numeriCard(weeks, 'saved', 'Salvataggi', sui),
