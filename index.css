@@ -2186,17 +2186,6 @@ a.conc-titolo:hover { color: var(--accent-bright); }
 .kn-eff-axis span { flex: 1; text-align: center; font-size: 11px; color: var(--ink-soft); white-space: nowrap; }
 .kn-eff-axis span.now { color: var(--ink); font-weight: 700; }
 .kn-eff-info { grid-column: 1 / -1; min-height: 0; margin-top: 4px; }
-.kn-hooks { grid-column: 1 / -1; }
-.kn-hook-list { list-style: none; margin: 12px 0 0; padding: 0; }
-.kn-hook { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
-.kn-hook-img { flex: none; width: 44px; height: 70px; object-fit: cover; border-radius: 6px; background: var(--bg-elev-2); }
-.kn-hook-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.kn-hook-title { font-size: 13px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.kn-hook-bar { position: relative; height: 10px; border-radius: 4px; background: var(--bg-elev-2); }
-.kn-hook-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: #4a5468; }
-.kn-hook-list li.good .kn-hook-bar i { background: var(--accent); }
-.kn-hook-bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: rgba(245,245,245,.65); }
-.kn-hook-value { flex: none; width: 52px; text-align: right; font-size: 20px; font-weight: 700; }
 .kn-card h2 { font-size: 14px; font-weight: 600; }
 .kn-sub { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
 .kn-value { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 40px; font-weight: 700; letter-spacing: -.035em; line-height: 1.15; margin-top: 8px; }
@@ -2249,7 +2238,6 @@ a.kn-info-post span { text-decoration: underline; text-decoration-color: var(--i
 @media (max-width: 1080px) {
   .kn-card { grid-column: span 6; }
   .kn-hero, .kn-follow, .kn-eff { grid-column: 1 / -1; }
-  .kn-hooks { grid-column: 1 / -1; }
   .kn-eff { grid-template-columns: minmax(0, 1fr); }
   .kn-follow .kn-bars div { min-height: 110px; }
 }
@@ -2260,8 +2248,6 @@ a.kn-info-post span { text-decoration: underline; text-decoration-color: var(--i
   .kn-eff .kn-value { font-size: 48px; }
   .kn-eff-plot { height: 170px; }
   .kn-eff-axis span, .kn-eff-dot b { font-size: 10px; }
-  .kn-hook { gap: 10px; }
-  .kn-hook-value { width: 44px; font-size: 17px; }
   .kn-pill { font-size: 12px; padding: 2px 7px; }
   .kn-bars span, .kn-bars b { font-size: 11px; }
   .kn-plot, .kn-axis { margin-left: 38px; }
